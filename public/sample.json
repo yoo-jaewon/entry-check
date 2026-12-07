@@ -1,0 +1,8 @@
+{
+  "rules": "Projects must be newly created during the Submission Period (December 1, 2026 to December 31, 2026). Submissions must include a public code repository URL. Include a demonstration video of less than three minutes, uploaded publicly to YouTube. Provide a link to a working live deployment that judges can test. The project description must explain the problem, the solution and how AI is used. All materials must be in English. Judges will score innovation, technical implementation and impact.",
+  "title": "Devvit React starter (sample)",
+  "description": "A sample entry used to show the checker: the official Reddit Devvit React template. It is not a hackathon project, so several rules should not pass.",
+  "repoUrl": "https://github.com/reddit/devvit-template-react",
+  "videoUrl": "",
+  "demoUrl": "https://developers.reddit.com"
+}

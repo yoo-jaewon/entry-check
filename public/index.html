@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Entry Check: hackathon eligibility, with evidence</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<header>
+  <h1>Entry Check</h1>
+  <p>Paste the rules and one submission. Agents turn the rules into a checklist, collect evidence from GitHub, the video and the demo, and mark each item pass, flag or unknown. Every verdict cites its evidence. Humans make the call.</p>
+</header>
+<main>
+  <form id="f">
+    <label>Hackathon rules<textarea name="rules" rows="9" required></textarea></label>
+    <label>Project title<input name="title" /></label>
+    <label>Description<textarea name="description" rows="5"></textarea></label>
+    <label>Repository (GitHub)<input name="repoUrl" placeholder="https://github.com/owner/repo" /></label>
+    <label>Demo video<input name="videoUrl" placeholder="https://www.youtube.com/watch?v=..." /></label>
+    <label>Live demo<input name="demoUrl" placeholder="https://..." /></label>
+    <button id="go" type="submit">Check entry</button>
+    <button id="sample" type="button" class="ghost">Load sample</button>
+  </form>
+  <section id="out" aria-live="polite"><p class="muted">The report appears here.</p></section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

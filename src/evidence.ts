@@ -1,0 +1,112 @@
+import type { Fact, Submission } from './types';
+
+export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
+
+const withTimeout = async (f: Fetch, url: string, ms = 8000, init: RequestInit = {}) => {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), ms);
+  try {
+    return await f(url, { ...init, signal: ctl.signal });
+  } finally {
+    clearTimeout(t);
+  }
+};
+
+export const parseRepo = (url?: string) => {
+  const m = url?.match(/github\.com\/([\w.-]+)\/([\w.-]+?)(?:\.git)?(?:\/|$)/i);
+  return m ? { owner: m[1]!, repo: m[2]! } : null;
+};
+
+/** Public GitHub facts. Uses GITHUB_TOKEN if present (higher rate limit), works without it. */
+export const githubFacts = async (f: Fetch, url: string | undefined, token?: string): Promise<string[]> => {
+  const r = parseRepo(url);
+  if (!r) return [url ? `Repository link is not a GitHub repository URL: ${url}` : 'No repository link was given.'];
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'entry-check' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const base = `https://api.github.com/repos/${r.owner}/${r.repo}`;
+  const res = await withTimeout(f, base, 8000, { headers });
+  if (res.status === 404) return [`Repository ${r.owner}/${r.repo} is not public or does not exist (GitHub 404).`];
+  if (res.status === 403 || res.status === 429) return [`GitHub rate limit reached; repository not checked.`];
+  if (!res.ok) return [`GitHub returned ${res.status} for ${r.owner}/${r.repo}.`];
+  const repo = (await res.json()) as Record<string, unknown>;
+  const out = [
+    `Repository ${r.owner}/${r.repo} is public. Created ${repo.created_at}. Last push ${repo.pushed_at}.`,
+    `Main language: ${repo.language ?? 'not detected'}. License: ${(repo.license as { spdx_id?: string } | null)?.spdx_id ?? 'none'}.`,
+  ];
+  // Oldest commit: the last page of the commit list, one per page.
+  const c = await withTimeout(f, `${base}/commits?per_page=1`, 8000, { headers });
+  if (c.ok) {
+    const link = c.headers.get('link') ?? '';
+    const last = link.match(/[?&]page=(\d+)>; rel="last"/);
+    const total = last ? Number(last[1]) : ((await c.clone().json()) as unknown[]).length;
+    out.push(`Default branch has ${total} commit(s).`);
+    const firstPage = last ? `${base}/commits?per_page=1&page=${last[1]}` : `${base}/commits?per_page=1`;
+    const fc = await withTimeout(f, firstPage, 8000, { headers });
+    if (fc.ok) {
+      const arr = (await fc.json()) as { commit?: { author?: { date?: string } } }[];
+      const d = arr[0]?.commit?.author?.date;
+      if (d) out.push(`First commit is dated ${d}.`);
+    }
+  }
+  const rd = await withTimeout(f, `${base}/readme`, 8000, { headers: { ...headers, Accept: 'application/vnd.github.raw' } });
+  if (rd.ok) {
+    const text = await rd.text();
+    const runHints = /(npm (install|run|start)|pip install|docker|make |cargo run|go run|python [\w/.-]+\.py)/i.test(text);
+    out.push(`README is ${text.length} characters${runHints ? ' and includes run or install commands' : ' with no run or install commands found'}.`);
+  } else out.push('No README found.');
+  return out;
+};
+
+const isYouTube = (u: string) => /(^|\.)youtube\.com$|(^|\.)youtu\.be$/i.test(new URL(u).hostname);
+
+export const videoFacts = async (f: Fetch, url?: string): Promise<string[]> => {
+  if (!url) return ['No video link was given.'];
+  try {
+    if (isYouTube(url)) {
+      const res = await withTimeout(f, `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`);
+      if (res.ok) {
+        const j = (await res.json()) as { title?: string; author_name?: string };
+        return [`YouTube video is publicly viewable: "${j.title}" by ${j.author_name}.`];
+      }
+      return [`YouTube video could not be opened publicly (oEmbed ${res.status}); it may be private or removed.`];
+    }
+    const res = await withTimeout(f, url, 8000, { method: 'GET', redirect: 'follow' });
+    return [`Video link answers with HTTP ${res.status}${res.ok ? '' : ' (not reachable)'}.`];
+  } catch (e) {
+    return [`Video link could not be reached: ${e instanceof Error ? e.message : String(e)}.`];
+  }
+};
+
+export const demoFacts = async (f: Fetch, url?: string): Promise<string[]> => {
+  if (!url) return ['No live demo link was given.'];
+  try {
+    const res = await withTimeout(f, url, 8000, { method: 'GET', redirect: 'follow' });
+    return [`Live demo answers with HTTP ${res.status}${res.ok ? '' : ' (not reachable)'}.`];
+  } catch (e) {
+    return [`Live demo could not be reached: ${e instanceof Error ? e.message : String(e)}.`];
+  }
+};
+
+/** Collect every fact in parallel; each collector fails on its own without sinking the rest. */
+export const collectFacts = async (f: Fetch, s: Submission, githubToken?: string): Promise<Fact[]> => {
+  const safe = async (p: () => Promise<string[]>, what: string) => {
+    try {
+      return await p();
+    } catch (e) {
+      return [`${what} check failed: ${e instanceof Error ? e.message : String(e)}`];
+    }
+  };
+  const [gh, vid, demo] = await Promise.all([
+    safe(() => githubFacts(f, s.repoUrl, githubToken), 'Repository'),
+    safe(() => videoFacts(f, s.videoUrl), 'Video'),
+    safe(() => demoFacts(f, s.demoUrl), 'Demo'),
+  ]);
+  const words = s.description.trim().split(/\s+/).filter(Boolean).length;
+  const facts: Omit<Fact, 'id'>[] = [
+    ...gh.map((text) => ({ source: 'github' as const, text })),
+    ...vid.map((text) => ({ source: 'video' as const, text })),
+    ...demo.map((text) => ({ source: 'demo' as const, text })),
+    { source: 'text', text: `Description is ${words} words long. Title: "${s.title}".` },
+  ];
+  return facts.map((x, i) => ({ ...x, id: `E${i + 1}` }));
+};
