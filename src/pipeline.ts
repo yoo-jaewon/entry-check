@@ -1,5 +1,5 @@
-import { collectFacts, type Fetch } from './evidence';
-import type { Model, Report, Review, Submission } from './types';
+import { collectFacts, type Fetch } from './evidence.js';
+import type { Model, Report, Review, Submission } from './types.js';
 
 /**
  * Orchestration: rules agent and evidence collectors run in parallel, then the reviewer agent,

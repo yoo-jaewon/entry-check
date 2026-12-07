@@ -41,6 +41,6 @@ npx tsx src/cli.ts rules.txt submission.json                                    
 - `src/evidence.ts` evidence collectors
 - `src/claude.ts` rules agent and reviewer agent
 - `src/pipeline.ts` orchestration and guardrails
-- `src/server.ts` HTTP API and static UI (`public/`)
+- `src/core.ts` HTTP API and static UI (`public/`), `src/local.ts` local runner, `src/server.ts` Vercel entry
 
 Built with the Anthropic TypeScript SDK (Claude Opus 5.5), Hono and Zod. MIT license.

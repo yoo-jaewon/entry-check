@@ -28,6 +28,12 @@
       <button id="sample" type="button" class="ghost">Load sample</button>
     </div>
   </form>
+  <div class="right">
+  <div id="notice"></div>
+  <div class="examples"><span class="muted">Saved real reports:</span>
+      <button type="button" class="ghost ex" data-ex="examples/devvit-template.json">Template repo, no video</button>
+      <button type="button" class="ghost ex" data-ex="examples/hono.json">Old repo, unrelated video</button>
+  </div>
   <section id="out" aria-live="polite">
     <div class="empty">
       <h2>How a check runs</h2>
@@ -39,6 +45,7 @@
       </ol>
     </div>
   </section>
+  </div>
 </main>
 <script src="app.js"></script>
 </body>

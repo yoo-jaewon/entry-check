@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyGuardrails, runCheck } from '../src/pipeline';
-import { collectFacts, parseRepo } from '../src/evidence';
-import { makeApp } from '../src/server';
-import type { Model } from '../src/types';
+import { applyGuardrails, runCheck } from '../src/pipeline.js';
+import { collectFacts, parseRepo } from '../src/evidence.js';
+import { makeApp } from '../src/core.js';
+import type { Model } from '../src/types.js';
 
 const json = (body: unknown, init: ResponseInit & { headers?: Record<string, string> } = {}) =>
   new Response(JSON.stringify(body), { status: 200, ...init, headers: { 'content-type': 'application/json', ...(init.headers ?? {}) } });

@@ -59,3 +59,6 @@ ul.facts .cite { flex:0 0 auto; height:fit-content; }
 .err { color:var(--flag); background:var(--flag-bg); padding:12px 14px; border-radius:10px; }
 @media (max-width:920px) { main { grid-template-columns:1fr; } form { position:static; } .item { grid-template-columns:1fr; } }
 .steps li div span { display:block; font-size:13px; }
+.examples { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; font-size:13px; }
+.examples button { flex:0 0 auto; padding:6px 10px; font-size:13px; font-weight:600; }
+.note { background:#eef2ff; color:#1e2a78; padding:10px 12px; border-radius:10px; font-size:14px; margin:0 0 14px; }

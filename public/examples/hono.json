@@ -1,0 +1,205 @@
+{
+ "checklist": {
+  "items": [
+   {
+    "id": "R1",
+    "requirement": "Project was newly created during the Submission Period (December 1, 2026 to December 31, 2026)",
+    "quote": "Projects must be newly created during the Submission Period (December 1, 2026 to December 31, 2026).",
+    "kind": "window"
+   },
+   {
+    "id": "R2",
+    "requirement": "Submission includes a public code repository URL",
+    "quote": "Submissions must include a public code repository URL.",
+    "kind": "repo"
+   },
+   {
+    "id": "R3",
+    "requirement": "Demonstration video is less than three minutes long",
+    "quote": "Include a demonstration video of less than three minutes, uploaded publicly to YouTube.",
+    "kind": "video"
+   },
+   {
+    "id": "R4",
+    "requirement": "Demonstration video is uploaded publicly to YouTube",
+    "quote": "Include a demonstration video of less than three minutes, uploaded publicly to YouTube.",
+    "kind": "video"
+   },
+   {
+    "id": "R5",
+    "requirement": "Submission provides a link to a working live deployment that judges can test",
+    "quote": "Provide a link to a working live deployment that judges can test.",
+    "kind": "demo"
+   },
+   {
+    "id": "R6",
+    "requirement": "Project description explains the problem",
+    "quote": "The project description must explain the problem, the solution and how AI is used.",
+    "kind": "text"
+   },
+   {
+    "id": "R7",
+    "requirement": "Project description explains the solution",
+    "quote": "The project description must explain the problem, the solution and how AI is used.",
+    "kind": "text"
+   },
+   {
+    "id": "R8",
+    "requirement": "Project description explains how AI is used",
+    "quote": "The project description must explain the problem, the solution and how AI is used.",
+    "kind": "text"
+   },
+   {
+    "id": "R9",
+    "requirement": "All submission materials are in English",
+    "quote": "All materials must be in English.",
+    "kind": "other"
+   }
+  ],
+  "submissionWindow": {
+   "start": "2026-12-01",
+   "end": "2026-12-31"
+  }
+ },
+ "facts": [
+  {
+   "source": "github",
+   "text": "Repository honojs/hono is public. Created 2021-12-14T20:05:30Z. Last push 2026-12-07T10:31:39Z.",
+   "id": "E1"
+  },
+  {
+   "source": "github",
+   "text": "Main language: TypeScript. License: MIT.",
+   "id": "E2"
+  },
+  {
+   "source": "github",
+   "text": "Default branch has 2975 commit(s).",
+   "id": "E3"
+  },
+  {
+   "source": "github",
+   "text": "First commit is dated 2021-12-14T19:26:22Z.",
+   "id": "E4"
+  },
+  {
+   "source": "github",
+   "text": "README is 3656 characters and includes run or install commands.",
+   "id": "E5"
+  },
+  {
+   "source": "video",
+   "text": "YouTube video is publicly viewable: \"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)\" by Rick Astley.",
+   "id": "E6"
+  },
+  {
+   "source": "demo",
+   "text": "Live demo answers with HTTP 200.",
+   "id": "E7"
+  },
+  {
+   "source": "text",
+   "text": "Description is 33 words long. Title: \"Hono\".",
+   "id": "E8"
+  },
+  {
+   "source": "text",
+   "text": "Submission description (verbatim): \"Problem: web frameworks are tied to one runtime. Solution: Hono is a small web framework built on Web Standards that runs on Cloudflare Workers, Deno, Bun and Node.js. It does not use AI.\"",
+   "id": "E9"
+  }
+ ],
+ "review": {
+  "verdicts": [
+   {
+    "id": "R1",
+    "verdict": "flag",
+    "reason": "The repository was created on 2021-12-14 and its first commit is from 2021-12-14, well before the December 2026 Submission Period. Only the last push (2026-12-07) falls inside the window.",
+    "evidence": [
+     "E1",
+     "E4"
+    ]
+   },
+   {
+    "id": "R2",
+    "verdict": "pass",
+    "reason": "The repository honojs/hono is public.",
+    "evidence": [
+     "E1"
+    ]
+   },
+   {
+    "id": "R3",
+    "verdict": "unknown",
+    "reason": "No evidence gives the video's length.",
+    "evidence": []
+   },
+   {
+    "id": "R4",
+    "verdict": "pass",
+    "reason": "The YouTube video is publicly viewable. However, its title ('Rick Astley - Never Gonna Give You Up') suggests it may not be a project demonstration.",
+    "evidence": [
+     "E6"
+    ]
+   },
+   {
+    "id": "R5",
+    "verdict": "pass",
+    "reason": "The live demo responds with HTTP 200.",
+    "evidence": [
+     "E7"
+    ]
+   },
+   {
+    "id": "R6",
+    "verdict": "pass",
+    "reason": "The description states the problem: 'web frameworks are tied to one runtime.'",
+    "evidence": [
+     "E9"
+    ]
+   },
+   {
+    "id": "R7",
+    "verdict": "pass",
+    "reason": "The description states the solution: a small Web Standards framework that runs on several runtimes.",
+    "evidence": [
+     "E9"
+    ]
+   },
+   {
+    "id": "R8",
+    "verdict": "flag",
+    "reason": "The description explicitly says 'It does not use AI,' so it does not explain any AI use.",
+    "evidence": [
+     "E9"
+    ]
+   },
+   {
+    "id": "R9",
+    "verdict": "pass",
+    "reason": "The quoted description and the video title are in English. No other materials were checked for language.",
+    "evidence": [
+     "E9",
+     "E6"
+    ]
+   }
+  ],
+  "summary": "The submission passes the repository, live demo, YouTube visibility, problem, solution and English checks. A human should review it because the repository dates from 2021 rather than the December 2026 Submission Period, the description says the project does not use AI, and the linked video appears to be an unrelated Rick Astley music video. The video's length could not be checked because no evidence gave its duration."
+ },
+ "guardrailNotes": [],
+ "timings": {
+  "evidence": 1485,
+  "rulesAgent": 5519,
+  "reviewerAgent": 9964
+ },
+ "input": {
+  "rules": "Projects must be newly created during the Submission Period (December 1, 2026 to December 31, 2026). Submissions must include a public code repository URL. Include a demonstration video of less than three minutes, uploaded publicly to YouTube. Provide a link to a working live deployment that judges can test. The project description must explain the problem, the solution and how AI is used. All materials must be in English. Judges will score innovation, technical implementation and impact.",
+  "submission": {
+   "title": "Hono",
+   "description": "Problem: web frameworks are tied to one runtime. Solution: Hono is a small web framework built on Web Standards that runs on Cloudflare Workers, Deno, Bun and Node.js. It does not use AI.",
+   "repoUrl": "https://github.com/honojs/hono",
+   "videoUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+   "demoUrl": "https://hono.dev"
+  }
+ },
+ "savedAt": "2026-12-08"
+}

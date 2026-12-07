@@ -8,6 +8,21 @@ document.getElementById('sample').onclick = async () => {
   for (const [k, v] of Object.entries(s)) if (f.elements[k]) f.elements[k].value = v;
 };
 
+const fill = (sub, rules) => {
+  f.elements.rules.value = rules;
+  for (const k of ['title', 'description', 'repoUrl', 'videoUrl', 'demoUrl']) f.elements[k].value = sub[k] || '';
+};
+for (const b of document.querySelectorAll('button.ex')) {
+  b.onclick = async () => {
+    const r = await (await fetch(b.dataset.ex)).json();
+    fill(r.input.submission, r.input.rules);
+    render(r, `Saved report from a real run on ${r.savedAt}.`);
+  };
+}
+fetch('/api/config').then((r) => r.json()).then((c) => {
+  if (!c.live) document.getElementById('notice').innerHTML = '<p class="note">Live checks are paused on this deployment. The saved reports below came from real runs of the same agents.</p>';
+}).catch(() => {});
+
 const running = () => `
   <div class="empty"><h2>Checking</h2><p class="muted">The rules agent and the evidence collectors run in parallel, then the reviewer agent.</p>
   <ol class="steps">
@@ -38,7 +53,7 @@ f.onsubmit = async (e) => {
   }
 };
 
-function render(r) {
+function render(r, note) {
   const items = new Map(r.checklist.items.map((i) => [i.id, i]));
   const facts = new Map(r.facts.map((x) => [x.id, x.text]));
   const vs = r.review.verdicts;
@@ -57,6 +72,7 @@ function render(r) {
   const group = (k, title) => (n(k) ? `<div class="group"><h3>${title} (${n(k)})</h3>${vs.filter((x) => x.verdict === k).map(row).join('')}</div>` : '');
   const w = (k) => `${(100 * n(k)) / total}%`;
   out.innerHTML = `
+    ${note ? `<p class="note">${esc(note)}</p>` : ''}
     <div class="head"><div><h2>${esc(head)}</h2><p class="summary">${esc(r.review.summary)}</p></div></div>
     <div class="bar" role="img" aria-label="${n('pass')} pass, ${n('flag')} flag, ${n('unknown')} unknown"><span class="p" style="width:${w('pass')}"></span><span class="f" style="width:${w('flag')}"></span><span class="u" style="width:${w('unknown')}"></span></div>
     <div class="pills"><span class="pill pass">${n('pass')} pass</span><span class="pill flag">${n('flag')} flag</span><span class="pill unknown">${n('unknown')} unknown</span></div>

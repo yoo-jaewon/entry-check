@@ -1,0 +1,207 @@
+{
+ "checklist": {
+  "items": [
+   {
+    "id": "R1",
+    "requirement": "Project was newly created during the Submission Period (December 1, 2026 to December 31, 2026).",
+    "quote": "Projects must be newly created during the Submission Period (December 1, 2026 to December 31, 2026).",
+    "kind": "window"
+   },
+   {
+    "id": "R2",
+    "requirement": "Submission includes a public code repository URL.",
+    "quote": "Submissions must include a public code repository URL.",
+    "kind": "repo"
+   },
+   {
+    "id": "R3",
+    "requirement": "Submission includes a demonstration video shorter than three minutes.",
+    "quote": "Include a demonstration video of less than three minutes, uploaded publicly to YouTube.",
+    "kind": "video"
+   },
+   {
+    "id": "R4",
+    "requirement": "Demonstration video is uploaded publicly to YouTube.",
+    "quote": "Include a demonstration video of less than three minutes, uploaded publicly to YouTube.",
+    "kind": "video"
+   },
+   {
+    "id": "R5",
+    "requirement": "Submission provides a link to a working live deployment that judges can test.",
+    "quote": "Provide a link to a working live deployment that judges can test.",
+    "kind": "demo"
+   },
+   {
+    "id": "R6",
+    "requirement": "Project description explains the problem being addressed.",
+    "quote": "The project description must explain the problem, the solution and how AI is used.",
+    "kind": "text"
+   },
+   {
+    "id": "R7",
+    "requirement": "Project description explains the solution.",
+    "quote": "The project description must explain the problem, the solution and how AI is used.",
+    "kind": "text"
+   },
+   {
+    "id": "R8",
+    "requirement": "Project description explains how AI is used.",
+    "quote": "The project description must explain the problem, the solution and how AI is used.",
+    "kind": "text"
+   },
+   {
+    "id": "R9",
+    "requirement": "All submission materials are in English.",
+    "quote": "All materials must be in English.",
+    "kind": "other"
+   }
+  ],
+  "submissionWindow": {
+   "start": "2026-12-01",
+   "end": "2026-12-31"
+  }
+ },
+ "facts": [
+  {
+   "source": "github",
+   "text": "Repository reddit/devvit-template-react is public. Created 2025-05-13T18:35:20Z. Last push 2026-12-01T22:23:29Z.",
+   "id": "E1"
+  },
+  {
+   "source": "github",
+   "text": "Main language: TypeScript. License: NOASSERTION.",
+   "id": "E2"
+  },
+  {
+   "source": "github",
+   "text": "Default branch has 170 commit(s).",
+   "id": "E3"
+  },
+  {
+   "source": "github",
+   "text": "First commit is dated 2025-05-13T20:09:02Z.",
+   "id": "E4"
+  },
+  {
+   "source": "github",
+   "text": "README is 1154 characters and includes run or install commands.",
+   "id": "E5"
+  },
+  {
+   "source": "video",
+   "text": "No video link was given.",
+   "id": "E6"
+  },
+  {
+   "source": "demo",
+   "text": "Live demo answers with HTTP 200.",
+   "id": "E7"
+  },
+  {
+   "source": "text",
+   "text": "Description is 26 words long. Title: \"Devvit React starter (sample)\".",
+   "id": "E8"
+  },
+  {
+   "source": "text",
+   "text": "Submission description (verbatim): \"A sample entry used to show the checker: the official Reddit Devvit React template. It is not a hackathon project, so several rules should not pass.\"",
+   "id": "E9"
+  }
+ ],
+ "review": {
+  "verdicts": [
+   {
+    "id": "R1",
+    "verdict": "flag",
+    "reason": "The repository was created on 2025-05-13 and its first commit is from the same day, well before the December 2026 Submission Period.",
+    "evidence": [
+     "E1",
+     "E4"
+    ]
+   },
+   {
+    "id": "R2",
+    "verdict": "pass",
+    "reason": "The repository reddit/devvit-template-react is public.",
+    "evidence": [
+     "E1"
+    ]
+   },
+   {
+    "id": "R3",
+    "verdict": "flag",
+    "reason": "No video link was given, so no demonstration video is included.",
+    "evidence": [
+     "E6"
+    ]
+   },
+   {
+    "id": "R4",
+    "verdict": "flag",
+    "reason": "No video link was given, so there is no public YouTube video.",
+    "evidence": [
+     "E6"
+    ]
+   },
+   {
+    "id": "R5",
+    "verdict": "pass",
+    "reason": "The live demo responds with HTTP 200.",
+    "evidence": [
+     "E7"
+    ]
+   },
+   {
+    "id": "R6",
+    "verdict": "flag",
+    "reason": "The description calls itself a sample template entry and does not explain any problem being addressed.",
+    "evidence": [
+     "E9"
+    ]
+   },
+   {
+    "id": "R7",
+    "verdict": "flag",
+    "reason": "The description only names the Reddit Devvit React template and does not explain a solution.",
+    "evidence": [
+     "E9"
+    ]
+   },
+   {
+    "id": "R8",
+    "verdict": "flag",
+    "reason": "The description does not mention how AI is used.",
+    "evidence": [
+     "E9"
+    ]
+   },
+   {
+    "id": "R9",
+    "verdict": "pass",
+    "reason": "The title and description are in English. The language of other materials, such as the README, was not shown.",
+    "evidence": [
+     "E8",
+     "E9"
+    ]
+   }
+  ],
+  "summary": "This submission passes the public-repository, live-demo and English-language checks but raises flags on most other rules. A human should look at the repository created in May 2025 (before the build window), the missing demo video and the description, which does not explain the problem, the solution or any use of AI. The language of materials beyond the title and description, such as the README, could not be checked."
+ },
+ "guardrailNotes": [],
+ "timings": {
+  "evidence": 1404,
+  "rulesAgent": 5617,
+  "reviewerAgent": 9625
+ },
+ "input": {
+  "rules": "Projects must be newly created during the Submission Period (December 1, 2026 to December 31, 2026). Submissions must include a public code repository URL. Include a demonstration video of less than three minutes, uploaded publicly to YouTube. Provide a link to a working live deployment that judges can test. The project description must explain the problem, the solution and how AI is used. All materials must be in English. Judges will score innovation, technical implementation and impact.",
+  "submission": {
+   "title": "Devvit React starter (sample)",
+   "description": "A sample entry used to show the checker: the official Reddit Devvit React template. It is not a hackathon project, so several rules should not pass.",
+   "repoUrl": "https://github.com/reddit/devvit-template-react",
+   "videoUrl": "",
+   "demoUrl": "https://developers.reddit.com"
+  }
+ },
+ "savedAt": "2026-12-08"
+}

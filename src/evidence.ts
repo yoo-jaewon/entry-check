@@ -1,4 +1,4 @@
-import type { Fact, Submission } from './types';
+import type { Fact, Submission } from './types.js';
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 

@@ -1,7 +1,7 @@
 // Usage: npx tsx src/cli.ts rules.txt submission.json
 import { readFileSync } from 'node:fs';
-import { claudeModel } from './claude';
-import { runCheck } from './pipeline';
+import { claudeModel } from './claude.js';
+import { runCheck } from './pipeline.js';
 
 const [rulesPath, subPath] = process.argv.slice(2);
 if (!rulesPath || !subPath) {

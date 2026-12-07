@@ -1,6 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import { ChecklistSchema, ReviewSchema, type Model } from './types';
+import { ChecklistSchema, ReviewSchema, type Model } from './types.js';
 
 const MODEL = 'claude-opus-5-5';
 
