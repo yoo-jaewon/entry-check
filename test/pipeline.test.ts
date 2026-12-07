@@ -43,6 +43,8 @@ void test('evidence collectors report what they actually found', async () => {
   assert.match(all, /includes run or install commands/);
   assert.match(all, /publicly viewable: "Bot demo"/);
   assert.match(all, /Live demo answers with HTTP 503 \(not reachable\)/);
+  // The description is quoted as its own fact so rules about its content can be cited.
+  assert.ok(facts.some((f) => f.source === 'text' && f.text.includes(`"${submission.description.trim()}"`)));
   assert.deepEqual(facts.map((f) => f.id), facts.map((_, i) => `E${i + 1}`));
 });
 
@@ -65,7 +67,9 @@ void test('guardrails: uncited pass becomes unknown, fake ids dropped, missing i
     new Set(['E1', 'E2'])
   );
   assert.deepEqual(review.verdicts.map((v) => [v.id, v.verdict]), [['R1', 'pass'], ['R2', 'unknown'], ['R3', 'unknown']]);
-  assert.equal(notes.length, 4);
+  assert.equal(notes.length, 5);
+  // A placeholder summary is replaced with counts the organizer can trust.
+  assert.equal(review.summary, '1 of 3 rules pass with cited evidence. 0 need a human look. 2 could not be checked from the evidence.');
 });
 
 const scripted: Model = {

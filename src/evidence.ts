@@ -108,5 +108,8 @@ export const collectFacts = async (f: Fetch, s: Submission, githubToken?: string
     ...demo.map((text) => ({ source: 'demo' as const, text })),
     { source: 'text', text: `Description is ${words} words long. Title: "${s.title}".` },
   ];
+  // The description itself is evidence for rules about what it must explain. Quoted, so the reviewer can cite it.
+  const desc = s.description.trim();
+  if (desc) facts.push({ source: 'text', text: `Submission description (verbatim${desc.length > 6000 ? ', first 6000 characters' : ''}): "${desc.slice(0, 6000)}"` });
   return facts.map((x, i) => ({ ...x, id: `E${i + 1}` }));
 };

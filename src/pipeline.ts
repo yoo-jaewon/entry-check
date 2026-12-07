@@ -61,5 +61,12 @@ export const applyGuardrails = (review: Review, itemIds: string[], factIds: Set<
       byId.set(id, { id, verdict: 'unknown', reason: 'Not reviewed.', evidence: [] });
     }
   }
-  return { review: { ...review, verdicts: itemIds.map((id) => byId.get(id)!) }, notes };
+  const verdicts = itemIds.map((id) => byId.get(id)!);
+  let summary = review.summary?.trim() ?? '';
+  if (summary.length < 30) {
+    const n = (k: string) => verdicts.filter((v) => v.verdict === k).length;
+    summary = `${n('pass')} of ${verdicts.length} rules pass with cited evidence. ${n('flag')} need a human look. ${n('unknown')} could not be checked from the evidence.`;
+    notes.push('Reviewer summary was empty or too short, replaced with a count summary.');
+  }
+  return { review: { ...review, verdicts, summary }, notes };
 };

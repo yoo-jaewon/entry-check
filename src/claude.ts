@@ -13,7 +13,8 @@ For each checklist item answer pass, flag or unknown.
 - pass or flag must cite the evidence ids (E1, E2...) that show it. If no fact shows it, answer unknown.
 - Never guess from the project's topic or quality. You are checking eligibility, not judging.
 - flag means a human should look; it is not a disqualification.
-Write the summary for the organizer in three short sentences.`;
+- Rules about what the description explains or which language it uses are checked against the quoted description fact.
+Write the summary field as three short, complete sentences for the organizer: overall result, what needs a human look, what could not be checked.`;
 
 /** Claude-backed model. Credentials come from the environment (ANTHROPIC_API_KEY or an `ant auth login` profile). */
 export const claudeModel = (client = new Anthropic()): Model => {
