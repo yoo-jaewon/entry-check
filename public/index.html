@@ -4,25 +4,41 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Entry Check: hackathon eligibility, with evidence</title>
+<meta name="description" content="Agents turn hackathon rules into a checklist, collect evidence from GitHub, the video and the demo, and mark each rule pass, flag or unknown with citations." />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-<header>
-  <h1>Entry Check</h1>
-  <p>Paste the rules and one submission. Agents turn the rules into a checklist, collect evidence from GitHub, the video and the demo, and mark each item pass, flag or unknown. Every verdict cites its evidence. Humans make the call.</p>
+<div class="top"><div class="in"><span class="mark" aria-hidden="true"></span><span class="brand">Entry Check</span><span class="tag">eligibility review for hackathon organizers</span></div></div>
+<header class="hero">
+  <h1>Check a submission against the rules, with evidence</h1>
+  <p>Paste the rules and one submission. Every verdict cites what was actually found. Flags are for a human to look at, not disqualifications.</p>
 </header>
 <main>
   <form id="f">
-    <label>Hackathon rules<textarea name="rules" rows="9" required></textarea></label>
+    <div class="sect">Rules</div>
+    <label>Hackathon rules<textarea name="rules" rows="8" required placeholder="Paste the submission requirements from the rules page"></textarea></label>
+    <div class="sect">Submission</div>
     <label>Project title<input name="title" /></label>
     <label>Description<textarea name="description" rows="5"></textarea></label>
     <label>Repository (GitHub)<input name="repoUrl" placeholder="https://github.com/owner/repo" /></label>
     <label>Demo video<input name="videoUrl" placeholder="https://www.youtube.com/watch?v=..." /></label>
     <label>Live demo<input name="demoUrl" placeholder="https://..." /></label>
-    <button id="go" type="submit">Check entry</button>
-    <button id="sample" type="button" class="ghost">Load sample</button>
+    <div class="row">
+      <button id="go" type="submit">Check entry</button>
+      <button id="sample" type="button" class="ghost">Load sample</button>
+    </div>
   </form>
-  <section id="out" aria-live="polite"><p class="muted">The report appears here.</p></section>
+  <section id="out" aria-live="polite">
+    <div class="empty">
+      <h2>How a check runs</h2>
+      <p class="muted">Three steps, about twenty seconds.</p>
+      <ol class="steps">
+        <li><span class="num">1</span><div><b>Rules agent</b><span class="muted">Turns the rules into checkable items, each quoting its sentence.</span></div></li>
+        <li><span class="num">2</span><div><b>Evidence collectors</b><span class="muted">Read GitHub history, the video page and the live demo. Only facts, numbered E1, E2...</span></div></li>
+        <li><span class="num">3</span><div><b>Reviewer agent and guardrails</b><span class="muted">Marks pass, flag or unknown. A verdict without a real citation is turned into unknown by code.</span></div></li>
+      </ol>
+    </div>
+  </section>
 </main>
 <script src="app.js"></script>
 </body>

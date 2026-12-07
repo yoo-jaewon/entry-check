@@ -1,18 +1,27 @@
 const f = document.getElementById('f');
 const out = document.getElementById('out');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 document.getElementById('sample').onclick = async () => {
   const s = await (await fetch('sample.json')).json();
   for (const [k, v] of Object.entries(s)) if (f.elements[k]) f.elements[k].value = v;
 };
 
+const running = () => `
+  <div class="empty"><h2>Checking</h2><p class="muted">The rules agent and the evidence collectors run in parallel, then the reviewer agent.</p>
+  <ol class="steps">
+    <li><span class="spin"></span><div><b>Rules agent</b><span class="muted">Reading the rules</span></div></li>
+    <li><span class="spin"></span><div><b>Evidence collectors</b><span class="muted">GitHub, video, live demo</span></div></li>
+    <li><span class="num">3</span><div><b>Reviewer agent and guardrails</b><span class="muted">Waiting for the first two</span></div></li>
+  </ol></div>`;
+
 f.onsubmit = async (e) => {
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f));
   const go = document.getElementById('go');
   go.disabled = true;
-  out.innerHTML = '<p class="muted">Rules agent and evidence collectors are running, then the reviewer agent. This takes about a minute.</p>';
+  out.innerHTML = running();
   try {
     const res = await fetch('/api/check', {
       method: 'POST',
@@ -23,7 +32,7 @@ f.onsubmit = async (e) => {
     if (!res.ok) throw new Error(r.error || 'Check failed');
     render(r);
   } catch (err) {
-    out.innerHTML = `<p class="flag chip">error</p> <p>${esc(err.message)}</p>`;
+    out.innerHTML = `<p class="err">${esc(err.message)}</p>`;
   } finally {
     go.disabled = false;
   }
@@ -31,19 +40,30 @@ f.onsubmit = async (e) => {
 
 function render(r) {
   const items = new Map(r.checklist.items.map((i) => [i.id, i]));
-  const n = (k) => r.review.verdicts.filter((x) => x.verdict === k).length;
+  const facts = new Map(r.facts.map((x) => [x.id, x.text]));
+  const vs = r.review.verdicts;
+  const n = (k) => vs.filter((x) => x.verdict === k).length;
+  const total = vs.length || 1;
+  const head = n('flag') ? `${plural(n('flag'), 'rule')} need a human look` : n('unknown') ? `No flags, ${n('unknown')} not checkable` : 'Every rule passes with evidence';
+  const row = (x) => {
+    const it = items.get(x.id) || {};
+    return `<div class="item"><div><span class="pill ${x.verdict}">${x.verdict}</span></div><div>
+      <div class="req"><span class="rid">${esc(x.id)}</span>${esc(it.requirement || '')}</div>
+      <div class="quote">${esc(it.quote || '')}</div>
+      <div class="why">${esc(x.reason)}</div>
+      ${x.evidence.length ? `<div class="cites">${x.evidence.map((id) => `<span class="cite" title="${esc(facts.get(id) || '')}">${esc(id)}</span>`).join('')}</div>` : ''}
+    </div></div>`;
+  };
+  const group = (k, title) => (n(k) ? `<div class="group"><h3>${title} (${n(k)})</h3>${vs.filter((x) => x.verdict === k).map(row).join('')}</div>` : '');
+  const w = (k) => `${(100 * n(k)) / total}%`;
   out.innerHTML = `
-    <p class="summary">${esc(r.review.summary)}</p>
-    <div class="counts"><span class="chip pass">${n('pass')} pass</span><span class="chip flag">${n('flag')} flag</span><span class="chip unknown">${n('unknown')} unknown</span></div>
-    <table><thead><tr><th>Requirement</th><th>Verdict</th><th>Why</th></tr></thead><tbody>
-    ${r.review.verdicts.map((x) => {
-      const it = items.get(x.id) || {};
-      return `<tr><td><b>${esc(x.id)}</b> ${esc(it.requirement || '')}<div class="quote">"${esc(it.quote || '')}"</div></td>
-        <td><span class="chip ${x.verdict}">${x.verdict}</span></td>
-        <td>${esc(x.reason)}<div class="ev">${x.evidence.map(esc).join(' ')}</div></td></tr>`;
-    }).join('')}
-    </tbody></table>
-    <details open><summary>Evidence collected</summary><ul class="facts">${r.facts.map((x) => `<li><span class="ev">${x.id}</span> ${esc(x.text)}</li>`).join('')}</ul></details>
+    <div class="head"><div><h2>${esc(head)}</h2><p class="summary">${esc(r.review.summary)}</p></div></div>
+    <div class="bar" role="img" aria-label="${n('pass')} pass, ${n('flag')} flag, ${n('unknown')} unknown"><span class="p" style="width:${w('pass')}"></span><span class="f" style="width:${w('flag')}"></span><span class="u" style="width:${w('unknown')}"></span></div>
+    <div class="pills"><span class="pill pass">${n('pass')} pass</span><span class="pill flag">${n('flag')} flag</span><span class="pill unknown">${n('unknown')} unknown</span></div>
+    ${group('flag', 'Needs a human look')}
+    ${group('unknown', 'Could not be checked')}
+    ${group('pass', 'Passes with evidence')}
+    <details><summary>Evidence collected (${r.facts.length})</summary><ul class="facts">${r.facts.map((x) => `<li><span class="cite">${x.id}</span><span>${esc(x.text)}</span></li>`).join('')}</ul></details>
     ${r.guardrailNotes.length ? `<details><summary>Guardrail corrections (${r.guardrailNotes.length})</summary><ul class="facts">${r.guardrailNotes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <p class="muted">Rules agent ${r.timings.rulesAgent} ms, evidence ${r.timings.evidence} ms, reviewer agent ${r.timings.reviewerAgent} ms.</p>`;
+    <p class="muted foot">Rules agent ${r.timings.rulesAgent} ms · evidence ${r.timings.evidence} ms · reviewer agent ${r.timings.reviewerAgent} ms</p>`;
 }
