@@ -1,10 +1,92 @@
 {
- "mode": "evidence-only",
- "checklist": null,
+ "mode": "full",
+ "checklist": {
+  "items": [
+   {
+    "id": "R1",
+    "requirement": "Project addresses the artificial intelligence theme and shows a meaningful application of AI",
+    "quote": "All submitted projects must address the artificial intelligence theme and demonstrate a meaningful application of AI.",
+    "kind": "other"
+   },
+   {
+    "id": "R2",
+    "requirement": "Project presents an identifiable problem and a clear proposed solution",
+    "quote": "Projects should present an identifiable problem, a clear proposed solution and a working implementation or demonstrable prototype.",
+    "kind": "text"
+   },
+   {
+    "id": "R3",
+    "requirement": "Project has a working implementation or demonstrable prototype",
+    "quote": "Projects should present an identifiable problem, a clear proposed solution and a working implementation or demonstrable prototype.",
+    "kind": "demo"
+   },
+   {
+    "id": "R4",
+    "requirement": "Description accurately represents the technologies used and the functionality demonstrated",
+    "quote": "Project descriptions must accurately represent the technologies used and the functionality demonstrated.",
+    "kind": "text"
+   },
+   {
+    "id": "R5",
+    "requirement": "Project is submitted through the official SLAY HACKS Devpost page before the published deadline",
+    "quote": "All projects must be submitted through the official SLAY HACKS Devpost page before the published deadline.",
+    "kind": "window"
+   },
+   {
+    "id": "R6",
+    "requirement": "Submission includes a project title and description",
+    "quote": "Each submission should include a project title and description, an explanation of the problem being addressed, details of the AI implementation, a working demonstration or video, relevant screenshots, a source code repository and accurate team information.",
+    "kind": "text"
+   },
+   {
+    "id": "R7",
+    "requirement": "Submission explains the problem being addressed",
+    "quote": "Each submission should include a project title and description, an explanation of the problem being addressed, details of the AI implementation, a working demonstration or video, relevant screenshots, a source code repository and accurate team information.",
+    "kind": "text"
+   },
+   {
+    "id": "R8",
+    "requirement": "Submission includes details of the AI implementation",
+    "quote": "Each submission should include a project title and description, an explanation of the problem being addressed, details of the AI implementation, a working demonstration or video, relevant screenshots, a source code repository and accurate team information.",
+    "kind": "text"
+   },
+   {
+    "id": "R9",
+    "requirement": "Submission includes a working demonstration or video",
+    "quote": "Each submission should include a project title and description, an explanation of the problem being addressed, details of the AI implementation, a working demonstration or video, relevant screenshots, a source code repository and accurate team information.",
+    "kind": "video"
+   },
+   {
+    "id": "R10",
+    "requirement": "Submission includes relevant screenshots",
+    "quote": "Each submission should include a project title and description, an explanation of the problem being addressed, details of the AI implementation, a working demonstration or video, relevant screenshots, a source code repository and accurate team information.",
+    "kind": "other"
+   },
+   {
+    "id": "R11",
+    "requirement": "Submission includes a source code repository",
+    "quote": "Each submission should include a project title and description, an explanation of the problem being addressed, details of the AI implementation, a working demonstration or video, relevant screenshots, a source code repository and accurate team information.",
+    "kind": "repo"
+   },
+   {
+    "id": "R12",
+    "requirement": "Submission includes accurate team information",
+    "quote": "Each submission should include a project title and description, an explanation of the problem being addressed, details of the AI implementation, a working demonstration or video, relevant screenshots, a source code repository and accurate team information.",
+    "kind": "text"
+   },
+   {
+    "id": "R13",
+    "requirement": "All submitted links are accessible and the submission information is complete and accurate",
+    "quote": "Participants are responsible for ensuring that all submitted links are accessible and that the information provided is complete and accurate.",
+    "kind": "other"
+   }
+  ],
+  "submissionWindow": null
+ },
  "facts": [
   {
    "source": "github",
-   "text": "Repository yoo-jaewon/entry-check is public. Created 2026-12-07T15:56:28Z. Last push 2026-12-08T21:10:05Z.",
+   "text": "Repository yoo-jaewon/entry-check is public. Created 2026-12-07T15:56:28Z. Last push 2026-12-08T21:50:20Z.",
    "id": "E1"
   },
   {
@@ -46,44 +128,176 @@
    "source": "text",
    "text": "Submission description (verbatim): \"Problem: before judging, hackathon organizers check every entry against the rules by hand (public repo, built in the window, video, working demo), which is slow and easy to get wrong. Solution: Entry Check turns the rules into a checklist with a rules agent (Claude), collects facts from GitHub, YouTube and the demo with plain code, and a reviewer agent marks each rule pass, flag or unknown citing those facts. Code guardrails turn any uncited verdict into unknown. AI is used for reading the rules and judging against collected evidence; the evidence itself is never produced by the model.\"",
    "id": "E9"
+  },
+  {
+   "source": "github",
+   "text": "README text (verbatim): \"# Entry Check\n\nHackathon organizers have to check every submission against the rules before judging: is the repo public, was it built inside the window, is the video public and short enough, does the demo answer. Entry Check does that first pass and shows its evidence, so a person can decide in seconds.\n\nLive: https://entry-check-nu.vercel.app (saved reports from real runs are one click away; live checks run when the deployment has a model key)\n\n## How it works\n\n```\nrules text ──► Rules agent (Claude) ──► checklist (each item quotes its rule)\n                                              │\nsubmission ─► Evidence collectors (code, parallel)          │\n              GitHub API · YouTube oEmbed · demo URL  ──► numbered facts E1..En\n                                              │\n                         Reviewer agent (Claude) ──► pass / flag / unknown per item, citing fact ids\n                                              │\n                         Guardrails (code) ──► uncited verdicts become unknown,\n                                               invented fact ids are dropped,\n                                               every item gets exactly one verdict\n```\n\n- Agents return structured output (Zod schemas), so the code never parses free text.\n- Facts are collected by code, not by the model. The model can only judge facts it was given and must cite them.\n- Three states, never two: pass, flag (a human should look) and unknown (no evidence). Nothing is auto-disqualified.\n- Each collector fails on its own (timeouts, GitHub rate limit, private repo) and reports that as a fact instead of crashing the run.\n- The HTTP API validates input, accepts only https links and limits checks per hour per IP.\n- A placeholder or empty summary from the model is replaced by a count summary computed in code.\n- The description is quoted as its own fact, so rules about what it must explain can be cited.\n- The model call opts into server-side refusal fallbacks and stops cleanly on refusal or truncation.\n\n## Run\n\n```\nnpm install\n# put ANTHROPIC_API_KEY (and optionally GITHUB_TOKEN) in a .env file, or export them\nnpm start                          # http://localhost:8787, reads .env if present\nnpm test                           # pipeline, collectors, guardrails and API with a scripted model\nnpx tsx scripts/evidence-live.ts https://github.com/owner/repo [videoUrl] [demoUrl]   # collectors only, no key needed\nnpx tsx src/cli.ts rules.txt submission.json                                          # one check from the command line\n```\n\n## Layout\n\n- `src/evidence.ts` evidence collectors\n- `src/claude.ts` rules agent and reviewer agent\n- `src/pipeline.ts` orchestration and guardrails\n- `src/core.ts` HTTP API and static UI (`public/`), `src/local.ts` local runner, `src/server.ts` Vercel entry\n\nBuilt with the Anthropic TypeScript SDK (Claude Opus 5.5), Hono and Zod. MIT license.\"",
+   "id": "E10"
   }
  ],
- "review": null,
+ "review": {
+  "verdicts": [
+   {
+    "id": "R1",
+    "verdict": "pass",
+    "reason": "The description and README describe Claude agents that read the rules and judge each item against collected evidence, which is a substantive use of AI.",
+    "evidence": [
+     "E9",
+     "E10"
+    ]
+   },
+   {
+    "id": "R2",
+    "verdict": "pass",
+    "reason": "The description states the problem (slow, error-prone manual rule checks) and a clear solution (an automated checklist with cited verdicts).",
+    "evidence": [
+     "E9"
+    ]
+   },
+   {
+    "id": "R3",
+    "verdict": "pass",
+    "reason": "The live demo answers with HTTP 200, and the README includes run and install commands.",
+    "evidence": [
+     "E7",
+     "E5",
+     "E10"
+    ]
+   },
+   {
+    "id": "R4",
+    "verdict": "pass",
+    "reason": "The technologies and functionality in the description (Claude agents, GitHub/YouTube/demo collectors, code guardrails) match the README and the TypeScript repository.",
+    "evidence": [
+     "E9",
+     "E10",
+     "E2"
+    ]
+   },
+   {
+    "id": "R5",
+    "verdict": "unknown",
+    "reason": "No fact shows the Devpost submission or its timing.",
+    "evidence": []
+   },
+   {
+    "id": "R6",
+    "verdict": "pass",
+    "reason": "The submission has the title \"Entry Check\" and a 98-word description.",
+    "evidence": [
+     "E8",
+     "E9"
+    ]
+   },
+   {
+    "id": "R7",
+    "verdict": "pass",
+    "reason": "The description opens with an explicit problem statement.",
+    "evidence": [
+     "E9"
+    ]
+   },
+   {
+    "id": "R8",
+    "verdict": "pass",
+    "reason": "The description explains the rules and reviewer agents and how AI is used; the README adds architecture details.",
+    "evidence": [
+     "E9",
+     "E10"
+    ]
+   },
+   {
+    "id": "R9",
+    "verdict": "pass",
+    "reason": "No video was given, but a working live demo is provided and answers with HTTP 200.",
+    "evidence": [
+     "E7",
+     "E6"
+    ]
+   },
+   {
+    "id": "R10",
+    "verdict": "unknown",
+    "reason": "No fact covers screenshots.",
+    "evidence": []
+   },
+   {
+    "id": "R11",
+    "verdict": "pass",
+    "reason": "A public GitHub repository was submitted.",
+    "evidence": [
+     "E1"
+    ]
+   },
+   {
+    "id": "R12",
+    "verdict": "unknown",
+    "reason": "No fact covers team information.",
+    "evidence": []
+   },
+   {
+    "id": "R13",
+    "verdict": "unknown",
+    "reason": "The repository is public and the demo answers, but whether the submission is complete (screenshots, team details) cannot be confirmed.",
+    "evidence": [
+     "E1",
+     "E7"
+    ]
+   }
+  ],
+  "summary": "Nine of thirteen items pass, and the submitted repository and demo are both reachable. No item needs a human look, though no video was given and the live demo stands in for it. Devpost submission timing, screenshots, team information and overall completeness could not be checked from the evidence.",
+  "moreEvidence": []
+ },
  "guardrailNotes": [],
  "timings": {
-  "evidence": 1188
+  "evidence": 824,
+  "rulesAgent": 9079,
+  "reviewerAgent": 13990,
+  "followUp": 157,
+  "reviewerAgent2": 14592,
+  "guardrails": 0
  },
  "problems": [
   "E6"
  ],
- "ranAt": "2026-12-08T21:28:52.303Z",
+ "ranAt": "2026-12-08T21:51:10.197Z",
  "trace": [
   {
    "step": "Rules agent",
-   "input": "",
-   "output": "Skipped: no model key on this server.",
-   "ms": 0,
-   "skipped": true
+   "input": "rules text, 1385 characters",
+   "output": "13 checklist items",
+   "ms": 9079
   },
   {
    "step": "Evidence collectors",
    "input": "repo: given, video: none, demo: given",
    "output": "9 facts (github 5, video 1, demo 1, text 2)",
-   "ms": 1188
+   "ms": 824
   },
   {
    "step": "Reviewer agent",
-   "input": "",
-   "output": "Skipped: no model key on this server.",
-   "ms": 0,
-   "skipped": true
+   "input": "13 items, 9 facts",
+   "output": "8 pass, 0 flag, 5 unknown (before guardrails)",
+   "ms": 13990
+  },
+  {
+   "step": "Follow-up evidence",
+   "input": "reviewer asked for: readme_text (5 unknown)",
+   "output": "1 new facts: E10",
+   "ms": 157
+  },
+  {
+   "step": "Reviewer agent, second look",
+   "input": "13 items, 10 facts",
+   "output": "9 pass, 0 flag, 4 unknown (before guardrails)",
+   "ms": 14592
   },
   {
    "step": "Guardrails",
-   "input": "",
-   "output": "Skipped: no model key on this server.",
+   "input": "13 verdicts",
+   "output": "9 pass, 0 flag, 4 unknown",
    "ms": 0,
-   "skipped": true
+   "changes": []
   }
  ],
  "input": {
@@ -96,5 +310,5 @@
    "demoUrl": "https://entry-check-nu.vercel.app"
   }
  },
- "savedAt": "2026-12-08"
+ "savedAt": "2026-12-08T21:51:10.197Z"
 }

@@ -1,9 +1,10 @@
 {
+ "mode": "full",
  "checklist": {
   "items": [
    {
     "id": "R1",
-    "requirement": "Project was newly created during the Submission Period (December 1, 2026 to December 31, 2026).",
+    "requirement": "Project was newly created within the Submission Period (December 1, 2026 to December 31, 2026).",
     "quote": "Projects must be newly created during the Submission Period (December 1, 2026 to December 31, 2026).",
     "kind": "window"
    },
@@ -33,7 +34,7 @@
    },
    {
     "id": "R6",
-    "requirement": "Project description explains the problem being addressed.",
+    "requirement": "Project description explains the problem.",
     "quote": "The project description must explain the problem, the solution and how AI is used.",
     "kind": "text"
    },
@@ -64,7 +65,7 @@
  "facts": [
   {
    "source": "github",
-   "text": "Repository reddit/devvit-template-react is public. Created 2025-05-13T18:35:20Z. Last push 2026-12-01T22:23:29Z.",
+   "text": "Repository reddit/devvit-template-react is public. Created 2025-05-13T18:35:20Z. Last push 2026-12-08T12:30:21Z.",
    "id": "E1"
   },
   {
@@ -74,7 +75,7 @@
   },
   {
    "source": "github",
-   "text": "Default branch has 170 commit(s).",
+   "text": "Default branch has 181 commit(s).",
    "id": "E3"
   },
   {
@@ -113,7 +114,7 @@
    {
     "id": "R1",
     "verdict": "flag",
-    "reason": "The repository was created on 2025-05-13 and its first commit is from the same day, well before the December 2026 Submission Period.",
+    "reason": "The repository was created on 2025-05-13 and its first commit is from 2025-05-13, both before the December 2026 Submission Period.",
     "evidence": [
      "E1",
      "E4"
@@ -130,7 +131,7 @@
    {
     "id": "R3",
     "verdict": "flag",
-    "reason": "No video link was given, so no demonstration video is included.",
+    "reason": "No video link was given.",
     "evidence": [
      "E6"
     ]
@@ -138,7 +139,7 @@
    {
     "id": "R4",
     "verdict": "flag",
-    "reason": "No video link was given, so there is no public YouTube video.",
+    "reason": "No video link was given, so there is no public YouTube upload.",
     "evidence": [
      "E6"
     ]
@@ -146,7 +147,7 @@
    {
     "id": "R5",
     "verdict": "pass",
-    "reason": "The live demo responds with HTTP 200.",
+    "reason": "A live demo link was provided and it answers with HTTP 200.",
     "evidence": [
      "E7"
     ]
@@ -154,7 +155,7 @@
    {
     "id": "R6",
     "verdict": "flag",
-    "reason": "The description calls itself a sample template entry and does not explain any problem being addressed.",
+    "reason": "The description calls the entry a sample template and does not explain a problem.",
     "evidence": [
      "E9"
     ]
@@ -162,7 +163,7 @@
    {
     "id": "R7",
     "verdict": "flag",
-    "reason": "The description only names the Reddit Devvit React template and does not explain a solution.",
+    "reason": "The description does not explain a solution; it only says this is the official template and not a hackathon project.",
     "evidence": [
      "E9"
     ]
@@ -170,7 +171,7 @@
    {
     "id": "R8",
     "verdict": "flag",
-    "reason": "The description does not mention how AI is used.",
+    "reason": "The description does not mention AI at all.",
     "evidence": [
      "E9"
     ]
@@ -178,21 +179,53 @@
    {
     "id": "R9",
     "verdict": "pass",
-    "reason": "The title and description are in English. The language of other materials, such as the README, was not shown.",
+    "reason": "The quoted submission description is written in English.",
     "evidence": [
-     "E8",
      "E9"
     ]
    }
   ],
-  "summary": "This submission passes the public-repository, live-demo and English-language checks but raises flags on most other rules. A human should look at the repository created in May 2025 (before the build window), the missing demo video and the description, which does not explain the problem, the solution or any use of AI. The language of materials beyond the title and description, such as the README, could not be checked."
+  "summary": "The submission passes on having a public repository, a responding live demo and an English description, but several rules are flagged. A human should look at the repository predating the December 2026 window, the missing demo video, and a description that explains no problem, solution or AI use. Nothing remained uncheckable, though language was judged only from the description.",
+  "moreEvidence": []
  },
  "guardrailNotes": [],
  "timings": {
-  "evidence": 1404,
-  "rulesAgent": 5617,
-  "reviewerAgent": 9625
+  "evidence": 1172,
+  "rulesAgent": 5634,
+  "reviewerAgent": 9877,
+  "guardrails": 0
  },
+ "problems": [
+  "E6"
+ ],
+ "ranAt": "2026-12-08T21:50:42.659Z",
+ "trace": [
+  {
+   "step": "Rules agent",
+   "input": "rules text, 493 characters",
+   "output": "9 checklist items",
+   "ms": 5634
+  },
+  {
+   "step": "Evidence collectors",
+   "input": "repo: given, video: none, demo: given",
+   "output": "9 facts (github 5, video 1, demo 1, text 2)",
+   "ms": 1172
+  },
+  {
+   "step": "Reviewer agent",
+   "input": "9 items, 9 facts",
+   "output": "3 pass, 6 flag, 0 unknown (before guardrails)",
+   "ms": 9877
+  },
+  {
+   "step": "Guardrails",
+   "input": "9 verdicts",
+   "output": "3 pass, 6 flag, 0 unknown",
+   "ms": 0,
+   "changes": []
+  }
+ ],
  "input": {
   "rules": "Projects must be newly created during the Submission Period (December 1, 2026 to December 31, 2026). Submissions must include a public code repository URL. Include a demonstration video of less than three minutes, uploaded publicly to YouTube. Provide a link to a working live deployment that judges can test. The project description must explain the problem, the solution and how AI is used. All materials must be in English. Judges will score innovation, technical implementation and impact.",
   "submission": {
@@ -203,5 +236,5 @@
    "demoUrl": "https://developers.reddit.com"
   }
  },
- "savedAt": "2026-12-08"
+ "savedAt": "2026-12-08T21:50:42.659Z"
 }
