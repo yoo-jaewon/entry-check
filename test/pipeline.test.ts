@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyGuardrails, runCheck } from '../src/pipeline.js';
-import { collectFacts, parseRepo } from '../src/evidence.js';
+import { collectFacts, parseRepo, parseYouTubeLength, formatLength } from '../src/evidence.js';
+import { withRetry } from '../src/claude.js';
+import { parseCsv, rowsToSubmissions } from '../src/batch.js';
 import { makeApp } from '../src/core.js';
 import type { Model } from '../src/types.js';
 
@@ -17,6 +19,7 @@ const fakeFetch = async (url: string): Promise<Response> => {
   if (url === 'https://api.github.com/repos/acme/bot/commits?per_page=1&page=3') return json([{ commit: { author: { date: '2026-12-03T10:00:00Z' } } }]);
   if (url === 'https://api.github.com/repos/acme/bot/readme') return new Response('# Bot\n\nnpm install && npm start');
   if (url.startsWith('https://www.youtube.com/oembed')) return json({ title: 'Bot demo', author_name: 'acme' });
+  if (url === 'https://www.youtube.com/watch?v=abc') return new Response('<script>var x={"videoDetails":{"lengthSeconds":"161"}}</script>');
   if (url === 'https://bot.example.com') return new Response('nope', { status: 503 });
   return new Response('not found', { status: 404 });
 };
@@ -42,6 +45,7 @@ void test('evidence collectors report what they actually found', async () => {
   assert.match(all, /First commit is dated 2026-12-03T10:00:00Z/);
   assert.match(all, /includes run or install commands/);
   assert.match(all, /publicly viewable: "Bot demo"/);
+  assert.match(all, /Video is 2:41 long \(161 seconds/);
   assert.match(all, /Live demo answers with HTTP 503 \(not reachable\)/);
   // The description is quoted as its own fact so rules about its content can be cited.
   assert.ok(facts.some((f) => f.source === 'text' && f.text.includes(`"${submission.description.trim()}"`)));
@@ -91,7 +95,7 @@ const scripted: Model = {
 
 void test('pipeline end to end with a scripted model', async () => {
   const r = await runCheck({ model: scripted, fetch: fakeFetch }, 'rules', submission);
-  assert.deepEqual(r.review.verdicts.map((v) => v.verdict), ['pass', 'flag']);
+  assert.deepEqual(r.review!.verdicts.map((v) => v.verdict), ['pass', 'flag']);
   assert.ok(r.timings.rulesAgent >= 0 && r.timings.reviewerAgent >= 0);
 });
 
@@ -108,4 +112,96 @@ void test('HTTP API validates input and returns the report', async () => {
   assert.equal(ok.status, 200);
   const body = (await ok.json()) as { review: { verdicts: unknown[] } };
   assert.equal(body.review.verdicts.length, 2);
+});
+
+void test('video length is read from the public page, or reported as unreadable', () => {
+  assert.equal(parseYouTubeLength('{"lengthSeconds":"213"}'), 213);
+  assert.equal(parseYouTubeLength('<meta itemprop="duration" content="PT3M34S">'), 214);
+  assert.equal(parseYouTubeLength('<html>consent page</html>'), null);
+  assert.equal(formatLength(61), '1:01');
+  assert.equal(formatLength(3725), '1:02:05');
+});
+
+void test('no model key: evidence is still collected for real, verdicts are absent, not invented', async () => {
+  const r = await runCheck({ fetch: fakeFetch }, '', submission);
+  assert.equal(r.mode, 'evidence-only');
+  assert.equal(r.review, null);
+  assert.equal(r.checklist, null);
+  assert.ok(r.facts.length >= 8);
+  // The dead demo is reported by code as a problem, by fact id.
+  assert.deepEqual(r.problems.map((id) => r.facts.find((f) => f.id === id)!.source), ['demo']);
+  assert.deepEqual(r.trace.map((t) => [t.step, Boolean(t.skipped)]), [
+    ['Rules agent', true],
+    ['Evidence collectors', false],
+    ['Reviewer agent', true],
+    ['Guardrails', true],
+  ]);
+});
+
+void test('no model key: the HTTP API answers 200 with evidence, and rules are optional', async () => {
+  const app = makeApp(undefined, fakeFetch);
+  const cfg = (await (await app.request('/api/config')).json()) as { live: boolean };
+  assert.equal(cfg.live, false);
+  const res = await app.request('/api/check', { method: 'POST', body: JSON.stringify({ rules: '', submission }) });
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { mode: string; facts: unknown[]; review: unknown };
+  assert.equal(body.mode, 'evidence-only');
+  assert.equal(body.review, null);
+  assert.ok(body.facts.length > 0);
+});
+
+void test('run trace records each step and what the guardrails changed', async () => {
+  const sloppy: Model = { ...scripted, review: async () => ({ summary: 'ok', verdicts: [{ id: 'R1', verdict: 'pass', reason: 'trust me', evidence: [] }] }) };
+  const r = await runCheck({ model: sloppy, fetch: fakeFetch }, 'rules', submission);
+  assert.deepEqual(r.trace.map((t) => t.step), ['Rules agent', 'Evidence collectors', 'Reviewer agent', 'Guardrails']);
+  assert.equal(r.trace[2]!.output, '1 pass, 0 flag, 0 unknown (before guardrails)');
+  assert.equal(r.trace[3]!.output, '0 pass, 0 flag, 2 unknown');
+  assert.ok(r.trace[3]!.changes!.some((c) => c.includes('R1') && c.includes('no real evidence')));
+});
+
+const apiError = (status: number) => Object.assign(new Error(`status ${status}`), { status });
+
+void test('Claude calls retry 429 and 529 with exponential backoff, and nothing else', async () => {
+  const waits: number[] = [];
+  const sleep = async (ms: number) => void waits.push(ms);
+  const script = [apiError(429), apiError(529)];
+  let calls = 0;
+  const ok = await withRetry(async () => {
+    calls++;
+    const e = script.shift();
+    if (e) throw e;
+    return 'done';
+  }, { sleep, random: () => 1, baseMs: 100 });
+  assert.equal(ok, 'done');
+  assert.equal(calls, 3);
+  assert.deepEqual(waits, [100, 200]);
+
+  // A bad request is not retried.
+  let badCalls = 0;
+  await assert.rejects(withRetry(async () => { badCalls++; throw apiError(400); }, { sleep }), /status 400/);
+  assert.equal(badCalls, 1);
+
+  // Overload that never clears gives up after `tries`.
+  let busy = 0;
+  await assert.rejects(withRetry(async () => { busy++; throw apiError(529); }, { sleep, tries: 4 }), /status 529/);
+  assert.equal(busy, 4);
+});
+
+void test('batch: CSV with quotes and a header becomes submissions; without a key verdict counts are null', async () => {
+  const csv = 'title,description,repo,video,demo\n"Bot, v2","Says ""hi""\nand more",https://github.com/acme/bot,https://www.youtube.com/watch?v=abc,https://bot.example.com\nEmpty,,,,\n';
+  const rows = parseCsv(csv);
+  assert.equal(rows.length, 3);
+  const subs = rowsToSubmissions(rows);
+  assert.equal(subs.length, 2);
+  assert.equal(subs[0]!.title, 'Bot, v2');
+  assert.equal(subs[0]!.description, 'Says "hi"\nand more');
+  assert.equal(subs[1]!.repoUrl, undefined);
+
+  const app = makeApp(undefined, fakeFetch);
+  const res = await app.request('/api/batch', { method: 'POST', body: JSON.stringify({ csv }) });
+  assert.equal(res.status, 200);
+  const body = (await res.json()) as { mode: string; rows: { title: string; facts: number; problems: string[]; flag: number | null }[] };
+  assert.equal(body.mode, 'evidence-only');
+  assert.deepEqual(body.rows.map((r) => [r.title, r.problems.length, r.flag]), [['Bot, v2', 1, null], ['Empty', 3, null]]);
+  assert.ok(body.rows[0]!.facts > body.rows[1]!.facts);
 });

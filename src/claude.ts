@@ -16,10 +16,36 @@ For each checklist item answer pass, flag or unknown.
 - Rules about what the description explains or which language it uses are checked against the quoted description fact.
 Write the summary field as three short, complete sentences for the organizer: overall result, what needs a human look, what could not be checked.`;
 
+const RETRYABLE = new Set([429, 529]);
+
+/**
+ * Retries rate limits (429) and overload (529) with exponential backoff and jitter.
+ * Honors a retry-after header when the API sends one. Any other error is thrown at once.
+ */
+export const withRetry = async <T>(
+  call: () => Promise<T>,
+  opts: { tries?: number; baseMs?: number; maxMs?: number; sleep?: (ms: number) => Promise<void>; random?: () => number; onRetry?: (status: number, waitMs: number) => void } = {}
+): Promise<T> => {
+  const { tries = 4, baseMs = 1000, maxMs = 20_000, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), random = Math.random, onRetry } = opts;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (e) {
+      const status = (e as { status?: unknown }).status;
+      if (typeof status !== 'number' || !RETRYABLE.has(status) || attempt >= tries) throw e;
+      const header = Number((e as { headers?: { get?: (k: string) => string | null } }).headers?.get?.('retry-after'));
+      const backoff = baseMs * 2 ** (attempt - 1) * (0.5 + random() / 2);
+      const wait = Math.min(maxMs, Number.isFinite(header) && header > 0 ? header * 1000 : backoff);
+      onRetry?.(status, wait);
+      await sleep(wait);
+    }
+  }
+};
+
 /** Claude-backed model. Credentials come from the environment (ANTHROPIC_API_KEY or an `ant auth login` profile). */
-export const claudeModel = (client = new Anthropic()): Model => {
+export const claudeModel = (client = new Anthropic({ maxRetries: 0 })): Model => {
   const ask = async <T>(system: string, user: string, format: ReturnType<typeof zodOutputFormat>) => {
-    const res = await client.beta.messages.parse({
+    const res = await withRetry(() => client.beta.messages.parse({
       model: MODEL,
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
@@ -27,7 +53,7 @@ export const claudeModel = (client = new Anthropic()): Model => {
       output_config: { effort: 'medium', format },
       system,
       messages: [{ role: 'user', content: user }],
-    });
+    }), { onRetry: (status, ms) => console.warn(`Claude API ${status}, retrying in ${Math.round(ms)} ms`) });
     if (res.stop_reason === 'refusal') throw new Error('The model declined this request.');
     if (res.stop_reason === 'max_tokens') throw new Error('The model ran out of output room.');
     if (!res.parsed_output) throw new Error('The model returned no structured output.');

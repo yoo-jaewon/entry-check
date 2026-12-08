@@ -59,6 +59,42 @@ export const githubFacts = async (f: Fetch, url: string | undefined, token?: str
 
 const isYouTube = (u: string) => /(^|\.)youtube\.com$|(^|\.)youtu\.be$/i.test(new URL(u).hostname);
 
+/** Reads the length from the public watch page (lengthSeconds, or the itemprop duration as a fallback). */
+export const parseYouTubeLength = (html: string): number | null => {
+  const ls = html.match(/"lengthSeconds":"(\d+)"/);
+  if (ls) return Number(ls[1]);
+  const iso = html.match(/itemprop="duration" content="PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?"/);
+  if (iso && (iso[1] || iso[2] || iso[3])) return Number(iso[1] ?? 0) * 3600 + Number(iso[2] ?? 0) * 60 + Number(iso[3] ?? 0);
+  return null;
+};
+
+export const formatLength = (sec: number) => {
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = String(sec % 60).padStart(2, '0');
+  return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+};
+
+const youtubeId = (u: string) => {
+  const x = new URL(u);
+  if (/youtu\.be$/i.test(x.hostname)) return x.pathname.slice(1).split('/')[0] || null;
+  return x.searchParams.get('v') ?? x.pathname.match(/\/(?:shorts|embed|live)\/([\w-]+)/)?.[1] ?? null;
+};
+
+const youtubeLengthFact = async (f: Fetch, url: string): Promise<string> => {
+  const id = youtubeId(url);
+  if (!id) return 'Video length could not be read (no video id in the link).';
+  try {
+    const res = await withTimeout(f, `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`, 8000, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; entry-check)', 'Accept-Language': 'en' },
+    });
+    const sec = res.ok ? parseYouTubeLength(await res.text()) : null;
+    return sec === null ? `Video length could not be read from the public YouTube page${res.ok ? '' : ` (HTTP ${res.status})`}.` : `Video is ${formatLength(sec)} long (${sec} seconds, from the public YouTube page).`;
+  } catch (e) {
+    return `Video length could not be read: ${e instanceof Error ? e.message : String(e)}.`;
+  }
+};
+
 export const videoFacts = async (f: Fetch, url?: string): Promise<string[]> => {
   if (!url) return ['No video link was given.'];
   try {
@@ -66,7 +102,7 @@ export const videoFacts = async (f: Fetch, url?: string): Promise<string[]> => {
       const res = await withTimeout(f, `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(url)}`);
       if (res.ok) {
         const j = (await res.json()) as { title?: string; author_name?: string };
-        return [`YouTube video is publicly viewable: "${j.title}" by ${j.author_name}.`];
+        return [`YouTube video is publicly viewable: "${j.title}" by ${j.author_name}.`, await youtubeLengthFact(f, url)];
       }
       return [`YouTube video could not be opened publicly (oEmbed ${res.status}); it may be private or removed.`];
     }
