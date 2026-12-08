@@ -27,6 +27,13 @@
       <button id="go" type="submit">Check entry</button>
       <button id="sample" type="button" class="ghost">Load sample</button>
     </div>
+    <details class="batch">
+      <summary>Many entries at once (CSV)</summary>
+      <label>One row per entry: title,description,repo,video,demo<textarea name="csv" rows="5">title,description,repo,video,demo
+Hono,"A small web framework built on Web Standards.",https://github.com/honojs/hono,https://www.youtube.com/watch?v=dQw4w9WgXcQ,https://hono.dev
+Devvit React starter,"The official Reddit Devvit React template.",https://github.com/reddit/devvit-template-react,,https://developers.reddit.com</textarea></label>
+      <button id="batchGo" type="button">Check all rows</button>
+    </details>
   </form>
   <div class="right">
   <div id="notice"></div>

@@ -62,3 +62,12 @@ ul.facts .cite { flex:0 0 auto; height:fit-content; }
 .examples { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:14px; font-size:13px; }
 .examples button { flex:0 0 auto; padding:6px 10px; font-size:13px; font-weight:600; }
 .note { background:#eef2ff; color:#1e2a78; padding:10px 12px; border-radius:10px; font-size:14px; margin:0 0 14px; }
+details.trace table, table.batch-t { width:100%; border-collapse:collapse; font-size:13px; margin-top:10px; }
+details.trace th, details.trace td, table.batch-t th, table.batch-t td { text-align:left; vertical-align:top; padding:8px 10px; border-top:1px solid var(--line); }
+details.trace th, table.batch-t th { font-size:11px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+details.trace tr.skipped td { color:var(--muted); }
+details.trace .changes { margin-top:4px; color:var(--flag); font-size:12px; }
+table.batch-t ul { margin:0; padding-left:16px; }
+details.batch { margin-top:0; padding-top:10px; display:flex; flex-direction:column; gap:10px; }
+details.batch > label, details.batch > button { margin-top:10px; width:100%; }
+.head + .pills { margin-top:12px; }

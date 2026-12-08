@@ -1,12 +1,27 @@
 import { collectFacts, type Fetch } from './evidence.js';
-import type { Model, Report, Review, Submission } from './types.js';
+import type { Fact, Model, Report, Review, Submission, TraceStep } from './types.js';
+
+/** Facts that mean something a person should look at, read by code alone (no model). */
+const PROBLEM = /is not public|not a GitHub repository|could not be opened publicly|not reachable|could not be reached|^No (repository|video|live demo) link was given/i;
+export const codeProblems = (facts: Fact[]) => facts.filter((f) => PROBLEM.test(f.text)).map((f) => f.id);
+
+const count = (r: Review) => {
+  const n = (k: string) => r.verdicts.filter((v) => v.verdict === k).length;
+  return `${n('pass')} pass, ${n('flag')} flag, ${n('unknown')} unknown`;
+};
+
+const factSummary = (facts: Fact[]) => {
+  const by = (k: Fact['source']) => facts.filter((f) => f.source === k).length;
+  return `${facts.length} facts (github ${by('github')}, video ${by('video')}, demo ${by('demo')}, text ${by('text')})`;
+};
 
 /**
  * Orchestration: rules agent and evidence collectors run in parallel, then the reviewer agent,
  * then code guardrails that the model cannot talk its way around.
+ * Without a model (no key on the server) only the evidence collectors run, and the report says so.
  */
 export const runCheck = async (
-  deps: { model: Model; fetch: Fetch; githubToken?: string },
+  deps: { model?: Model; fetch: Fetch; githubToken?: string; now?: () => Date },
   rules: string,
   submission: Submission
 ): Promise<Report> => {
@@ -19,14 +34,54 @@ export const runCheck = async (
       timings[name] = Date.now() - t;
     }
   };
+  const ranAt = (deps.now?.() ?? new Date()).toISOString();
+  const links = (['repoUrl', 'videoUrl', 'demoUrl'] as const).map((k) => `${k.replace('Url', '')}: ${submission[k] ? 'given' : 'none'}`).join(', ');
+
+  if (!deps.model) {
+    const facts = await time('evidence', collectFacts(deps.fetch, submission, deps.githubToken));
+    const skip = (step: string): TraceStep => ({ step, input: '', output: 'Skipped: no model key on this server.', ms: 0, skipped: true });
+    return {
+      mode: 'evidence-only',
+      checklist: null,
+      facts,
+      review: null,
+      guardrailNotes: [],
+      timings,
+      problems: codeProblems(facts),
+      ranAt,
+      trace: [
+        skip('Rules agent'),
+        { step: 'Evidence collectors', input: links, output: factSummary(facts), ms: timings.evidence! },
+        skip('Reviewer agent'),
+        skip('Guardrails'),
+      ],
+    };
+  }
 
   const [checklist, facts] = await Promise.all([
     time('rulesAgent', deps.model.extractChecklist(rules)),
     time('evidence', collectFacts(deps.fetch, submission, deps.githubToken)),
   ]);
   const raw = await time('reviewerAgent', deps.model.review({ checklist, facts, submission }));
+  const t = Date.now();
   const { review, notes } = applyGuardrails(raw, checklist.items.map((i) => i.id), new Set(facts.map((f) => f.id)));
-  return { checklist, facts, review, guardrailNotes: notes, timings };
+  timings.guardrails = Date.now() - t;
+  return {
+    mode: 'full',
+    checklist,
+    facts,
+    review,
+    guardrailNotes: notes,
+    timings,
+    problems: codeProblems(facts),
+    ranAt,
+    trace: [
+      { step: 'Rules agent', input: `rules text, ${rules.length} characters`, output: `${checklist.items.length} checklist items`, ms: timings.rulesAgent! },
+      { step: 'Evidence collectors', input: links, output: factSummary(facts), ms: timings.evidence! },
+      { step: 'Reviewer agent', input: `${checklist.items.length} items, ${facts.length} facts`, output: `${count(raw)} (before guardrails)`, ms: timings.reviewerAgent! },
+      { step: 'Guardrails', input: `${raw.verdicts.length} verdicts`, output: count(review), ms: timings.guardrails, changes: notes },
+    ],
+  };
 };
 
 /**

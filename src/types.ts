@@ -39,12 +39,32 @@ export type Submission = {
 
 export type Fact = { id: string; source: 'github' | 'video' | 'demo' | 'text'; text: string };
 
+/** One step of a run, as shown in the "Run trace" panel. */
+export type TraceStep = {
+  step: string;
+  input: string;
+  output: string;
+  ms: number;
+  /** What code changed after the step (guardrail corrections). */
+  changes?: string[];
+  skipped?: boolean;
+};
+
+/**
+ * full: rules agent, evidence, reviewer agent and guardrails all ran.
+ * evidence-only: no model key on this server, so only the evidence collectors ran. No verdicts are made up.
+ */
 export type Report = {
-  checklist: Checklist;
+  mode: 'full' | 'evidence-only';
+  checklist: Checklist | null;
   facts: Fact[];
-  review: Review;
+  review: Review | null;
   guardrailNotes: string[];
   timings: Record<string, number>;
+  trace: TraceStep[];
+  /** Facts that code itself reads as a problem (private repo, dead demo...). Not a verdict on any rule. */
+  problems: string[];
+  ranAt: string;
 };
 
 /** What the pipeline needs from a model. The real one calls Claude; tests use a scripted one. */

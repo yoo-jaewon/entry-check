@@ -1,7 +1,7 @@
 const f = document.getElementById('f');
 const out = document.getElementById('out');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const plural = (n, w) => `${n} ${n === 1 ? w : w.replace(/y$/, 'ie') + 's'}`;
 
 document.getElementById('sample').onclick = async () => {
   const s = await (await fetch('sample.json')).json();
@@ -12,16 +12,22 @@ const fill = (sub, rules) => {
   f.elements.rules.value = rules;
   for (const k of ['title', 'description', 'repoUrl', 'videoUrl', 'demoUrl']) f.elements[k].value = sub[k] || '';
 };
-for (const b of document.querySelectorAll('button.ex')) {
-  b.onclick = async () => {
-    const r = await (await fetch(b.dataset.ex)).json();
-    fill(r.input.submission, r.input.rules);
-    render(r, `Saved report from a real run on ${r.savedAt}.`);
-  };
-}
+const showSaved = async (url) => {
+  const r = await (await fetch(url)).json();
+  fill(r.input.submission, r.input.rules);
+  render(r, `Saved report from a real run on ${r.savedAt}.`);
+};
+for (const b of document.querySelectorAll('button.ex')) b.onclick = () => showSaved(b.dataset.ex);
+
+let live = true;
 fetch('/api/config').then((r) => r.json()).then((c) => {
-  if (!c.live) document.getElementById('notice').innerHTML = '<p class="note">Live checks are paused on this deployment. The saved reports below came from real runs of the same agents.</p>';
+  live = c.live;
+  if (!c.live) document.getElementById('notice').innerHTML = '<p class="note">Evidence collection runs live. AI verdicts need a key; saved real runs are below.</p>';
 }).catch(() => {});
+
+// Open on a result, not an empty page: the first saved report, with its inputs in the form.
+const first = document.querySelector('button.ex');
+if (first) showSaved(first.dataset.ex).catch(() => {});
 
 const running = () => `
   <div class="empty"><h2>Checking</h2><p class="muted">The rules agent and the evidence collectors run in parallel, then the reviewer agent.</p>
@@ -53,7 +59,41 @@ f.onsubmit = async (e) => {
   }
 };
 
+const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+
+/** Saved reports from before the trace existed carry timings and guardrail notes; rebuild the trace from those. */
+const traceOf = (r) =>
+  r.trace || [
+    { step: 'Rules agent', input: 'rules text', output: `${r.checklist.items.length} checklist items`, ms: r.timings.rulesAgent },
+    { step: 'Evidence collectors', input: 'repository, video and demo links', output: `${r.facts.length} facts`, ms: r.timings.evidence },
+    { step: 'Reviewer agent', input: `${r.checklist.items.length} items, ${r.facts.length} facts`, output: `${r.review.verdicts.length} verdicts`, ms: r.timings.reviewerAgent },
+    { step: 'Guardrails', input: `${r.review.verdicts.length} verdicts`, output: r.guardrailNotes.length ? 'corrected' : 'nothing to correct', ms: 0, changes: r.guardrailNotes },
+  ];
+
+const traceHtml = (r) => `<details class="trace"><summary>Run trace (${traceOf(r).length} steps)</summary>
+  <table><thead><tr><th>Step</th><th>Input</th><th>Output</th><th>Time</th></tr></thead><tbody>
+  ${traceOf(r).map((t) => `<tr class="${t.skipped ? 'skipped' : ''}"><td>${esc(t.step)}</td><td>${esc(t.input || '')}</td><td>${esc(t.output)}${
+    t.changes ? `<div class="changes">${t.changes.length ? `Guardrails changed: ${t.changes.map(esc).join(' · ')}` : 'Guardrails changed nothing.'}</div>` : ''
+  }</td><td>${t.skipped ? '' : fmtMs(t.ms ?? 0)}</td></tr>`).join('')}
+  </tbody></table></details>`;
+
+const factsList = (r) => `<ul class="facts">${r.facts.map((x) => `<li><span class="cite">${x.id}</span><span>${esc(x.text)}</span></li>`).join('')}</ul>`;
+
+function renderEvidence(r) {
+  const problems = r.problems || [];
+  const byId = new Map(r.facts.map((x) => [x.id, x.text]));
+  out.innerHTML = `
+    <p class="note">Collected live at ${esc(new Date(r.ranAt).toLocaleString())}. AI verdicts are made only in runs with a model key; below is the evidence this server actually gathered, nothing is judged.</p>
+    <div class="head"><div><h2>${plural(r.facts.length, 'fact')} collected</h2>
+      <p class="summary">${problems.length ? `${plural(problems.length, 'fact')} that code reads as a problem. A person decides what they mean for the rules.` : 'Code found no problem facts (private repo, dead link, missing link).'}</p></div></div>
+    <div class="pills"><span class="pill unknown">AI verdicts: not run, no model key</span>${problems.length ? `<span class="pill flag">${problems.length} problem fact${problems.length === 1 ? '' : 's'}</span>` : ''}</div>
+    ${problems.length ? `<div class="group"><h3>Problems found by code (${problems.length})</h3>${problems.map((id) => `<div class="item"><div><span class="cite">${esc(id)}</span></div><div>${esc(byId.get(id) || '')}</div></div>`).join('')}</div>` : ''}
+    <div class="group"><h3>Evidence collected (${r.facts.length})</h3>${factsList(r)}</div>
+    ${traceHtml(r)}`;
+}
+
 function render(r, note) {
+  if (r.mode === 'evidence-only') return renderEvidence(r);
   const items = new Map(r.checklist.items.map((i) => [i.id, i]));
   const facts = new Map(r.facts.map((x) => [x.id, x.text]));
   const vs = r.review.verdicts;
@@ -79,7 +119,34 @@ function render(r, note) {
     ${group('flag', 'Needs a human look')}
     ${group('unknown', 'Could not be checked')}
     ${group('pass', 'Passes with evidence')}
-    <details><summary>Evidence collected (${r.facts.length})</summary><ul class="facts">${r.facts.map((x) => `<li><span class="cite">${x.id}</span><span>${esc(x.text)}</span></li>`).join('')}</ul></details>
-    ${r.guardrailNotes.length ? `<details><summary>Guardrail corrections (${r.guardrailNotes.length})</summary><ul class="facts">${r.guardrailNotes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}
-    <p class="muted foot">Rules agent ${r.timings.rulesAgent} ms · evidence ${r.timings.evidence} ms · reviewer agent ${r.timings.reviewerAgent} ms</p>`;
+    <details><summary>Evidence collected (${r.facts.length})</summary>${factsList(r)}</details>
+    ${traceHtml(r)}`;
 }
+
+// Batch: many entries as CSV, one row each in a table.
+document.getElementById('batchGo').onclick = async () => {
+  const btn = document.getElementById('batchGo');
+  btn.disabled = true;
+  out.innerHTML = '<div class="empty"><h2>Checking every row</h2><p class="muted">Each row goes through the same evidence collectors, three at a time.</p></div>';
+  try {
+    const res = await fetch('/api/batch', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ rules: f.elements.rules.value, csv: f.elements.csv.value }),
+    });
+    const r = await res.json();
+    if (!res.ok) throw new Error(r.error || 'Batch failed');
+    const v = (x) => (x === null ? '<span class="muted">not run</span>' : x);
+    out.innerHTML = `
+      ${r.mode === 'evidence-only' ? '<p class="note">Evidence collected live for every row. AI verdicts need a model key, so those columns say not run.</p>' : ''}
+      <div class="head"><div><h2>${plural(r.rows.length, 'entry')} checked</h2>
+      <p class="summary">${r.rows.filter((x) => x.problems.length || x.flag).length} need a human look.</p></div></div>
+      <table class="batch-t"><thead><tr><th>#</th><th>Entry</th><th>Facts</th><th>Problems found by code</th><th>Pass</th><th>Flag</th><th>Unknown</th></tr></thead><tbody>
+      ${r.rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.title)}</td><td>${x.facts}</td><td>${x.error ? `<span class="err">${esc(x.error)}</span>` : x.problems.length ? `<ul>${x.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '<span class="muted">none</span>'}</td><td>${v(x.pass)}</td><td>${v(x.flag)}</td><td>${v(x.unknown)}</td></tr>`).join('')}
+      </tbody></table>`;
+  } catch (err) {
+    out.innerHTML = `<p class="err">${esc(err.message)}</p>`;
+  } finally {
+    btn.disabled = false;
+  }
+};
