@@ -77,3 +77,9 @@ form.quick .row input { flex:1; }
 form.quick .row button { flex:0 0 auto; }
 details.msg textarea { width:100%; margin-top:10px; font-size:13px; }
 details.msg button { margin-top:8px; }
+.acts { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+.acts .btn { display:inline-block; font-weight:700; padding:11px 14px; border-radius:10px; background:var(--ink); color:#fff; text-decoration:none; font-size:15px; }
+.acts.share { margin-top:16px; }
+.acts.share .muted { font-size:12px; }
+details.msg button { margin-top:0; }
+@media (max-width:920px) { .right { order:-1; } main { padding:12px 14px 40px; } header.hero { padding:18px 14px 4px; } .top .in { padding:12px 14px; } #out { padding:16px; } .examples button { font-size:12px; } }

@@ -1,6 +1,4 @@
-import { runCheck } from './pipeline.js';
-import type { Fetch } from './evidence.js';
-import type { Model, Submission } from './types.js';
+import type { Report, Submission } from './types.js';
 
 /** Minimal CSV: commas, double-quoted fields with "" escapes, newlines inside quotes. */
 export const parseCsv = (text: string): string[][] => {
@@ -51,7 +49,7 @@ export type BatchRow = {
 };
 
 /** Runs each submission through the same pipeline, a few at a time. Without a model, verdict counts are null (not zero). */
-export const runBatch = async (deps: { model?: Model; fetch: Fetch; githubToken?: string }, rules: string, subs: Submission[], parallel = 3) => {
+export const runBatch = async (run: (s: Submission) => Promise<Report>, subs: Submission[], parallel = 3) => {
   const out: BatchRow[] = new Array(subs.length);
   let next = 0;
   const worker = async () => {
@@ -59,7 +57,7 @@ export const runBatch = async (deps: { model?: Model; fetch: Fetch; githubToken?
       const i = next++;
       const s = subs[i]!;
       try {
-        const r = await runCheck(deps, rules, s);
+        const r = await run(s);
         const n = (k: string) => (r.review ? r.review.verdicts.filter((v) => v.verdict === k).length : null);
         out[i] = {
           title: s.title,

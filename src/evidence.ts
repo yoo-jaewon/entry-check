@@ -1,4 +1,4 @@
-import type { Fact, Submission } from './types.js';
+import type { Fact, FollowUp, Submission } from './types.js';
 
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 
@@ -148,4 +148,53 @@ export const collectFacts = async (f: Fetch, s: Submission, githubToken?: string
   const desc = s.description.trim();
   if (desc) facts.push({ source: 'text', text: `Submission description (verbatim${desc.length > 6000 ? ', first 6000 characters' : ''}): "${desc.slice(0, 6000)}"` });
   return facts.map((x, i) => ({ ...x, id: `E${i + 1}` }));
+};
+
+const pageText = (html: string) =>
+  html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * Second-round collectors, run only when the reviewer asks for them because a verdict was unknown.
+ * Each returns plain facts; failures are facts too.
+ */
+export const followUpFacts = async (
+  f: Fetch,
+  s: Submission,
+  asks: FollowUp[],
+  window: { start: string; end: string } | null,
+  token?: string
+): Promise<Omit<Fact, 'id'>[]> => {
+  const r = parseRepo(s.repoUrl);
+  const headers: Record<string, string> = { Accept: 'application/vnd.github+json', 'User-Agent': 'entry-check' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const base = r ? `https://api.github.com/repos/${r.owner}/${r.repo}` : '';
+  const one = async (ask: FollowUp): Promise<Omit<Fact, 'id'>> => {
+    try {
+      if (ask === 'readme_text') {
+        if (!r) return { source: 'github', text: 'README text not fetched: no GitHub repository link.' };
+        const res = await withTimeout(f, `${base}/readme`, 8000, { headers: { ...headers, Accept: 'application/vnd.github.raw' } });
+        if (!res.ok) return { source: 'github', text: `README text could not be read (GitHub ${res.status}).` };
+        const t = (await res.text()).trim();
+        return { source: 'github', text: `README text (verbatim${t.length > 3000 ? ', first 3000 characters' : ''}): "${t.slice(0, 3000)}"` };
+      }
+      if (ask === 'commits_in_window') {
+        if (!r) return { source: 'github', text: 'Commits in the window not counted: no GitHub repository link.' };
+        if (!window) return { source: 'github', text: 'Commits in the window not counted: the rules state no build window.' };
+        const q = `since=${encodeURIComponent(new Date(window.start).toISOString())}&until=${encodeURIComponent(new Date(new Date(window.end).getTime() + 86_399_999).toISOString())}`;
+        const res = await withTimeout(f, `${base}/commits?per_page=1&${q}`, 8000, { headers });
+        if (!res.ok) return { source: 'github', text: `Commits in the window could not be counted (GitHub ${res.status}).` };
+        const last = (res.headers.get('link') ?? '').match(/[?&]page=(\d+)>; rel="last"/);
+        const n = last ? Number(last[1]) : ((await res.json()) as unknown[]).length;
+        return { source: 'github', text: `Default branch has ${n} commit(s) dated inside the build window ${window.start} to ${window.end}.` };
+      }
+      if (!s.demoUrl) return { source: 'demo', text: 'Demo page text not fetched: no demo link.' };
+      const res = await withTimeout(f, s.demoUrl, 8000, { redirect: 'follow' });
+      const html = await res.text();
+      const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim() ?? '';
+      return { source: 'demo', text: `Demo page (HTTP ${res.status}) title "${title}", text begins: "${pageText(html).slice(0, 600)}"` };
+    } catch (e) {
+      return { source: ask === 'demo_page_text' ? 'demo' : 'github', text: `${ask} could not be collected: ${e instanceof Error ? e.message : String(e)}.` };
+    }
+  };
+  return Promise.all([...new Set(asks)].map(one));
 };

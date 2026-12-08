@@ -16,6 +16,10 @@ export const ChecklistSchema = z.object({
 });
 export type Checklist = z.infer<typeof ChecklistSchema>;
 
+/** Collectors the reviewer may ask for once, when a verdict is unknown for lack of a fact. */
+export const FOLLOW_UPS = ['readme_text', 'commits_in_window', 'demo_page_text'] as const;
+export type FollowUp = (typeof FOLLOW_UPS)[number];
+
 export const ReviewSchema = z.object({
   verdicts: z.array(
     z.object({
@@ -26,6 +30,9 @@ export const ReviewSchema = z.object({
     })
   ),
   summary: z.string().describe('three sentences for the organizer'),
+  moreEvidence: z
+    .array(z.enum(FOLLOW_UPS))
+    .describe('extra collectors to run when an item is unknown only for lack of a fact they would provide; empty if none'),
 });
 export type Review = z.infer<typeof ReviewSchema>;
 
@@ -65,6 +72,9 @@ export type Report = {
   /** Facts that code itself reads as a problem (private repo, dead demo...). Not a verdict on any rule. */
   problems: string[];
   ranAt: string;
+  /** Set when the server answered from its cache or fell back to evidence only; shown to the user as is. */
+  note?: string;
+  cached?: boolean;
 };
 
 /** What the pipeline needs from a model. The real one calls Claude; tests use a scripted one. */

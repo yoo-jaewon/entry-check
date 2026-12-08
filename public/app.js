@@ -15,11 +15,16 @@ const fill = (sub, rules) => {
   for (const k of ['title', 'description', 'repoUrl', 'videoUrl', 'demoUrl']) f.elements[k].value = sub[k] || '';
 };
 let lastSub = null;
+let lastRules = '';
+let lastReport = null;
+/** Exact time of the run, in UTC, so a saved date cannot be misread across time zones. */
+const when = (r) => (r.ranAt ? `${r.ranAt.slice(0, 16).replace('T', ' ')} UTC` : r.savedAt);
 const showSaved = async (url) => {
   const r = await (await fetch(url)).json();
   fill(r.input.submission, r.input.rules);
   lastSub = r.input.submission;
-  render(r, r.mode === 'evidence-only' ? `Saved evidence from a real run on ${r.savedAt}. No AI verdicts in this run: the server had no model key.` : `Saved report from a real run on ${r.savedAt}.`);
+  lastRules = r.input.rules;
+  render(r, r.mode === 'evidence-only' ? `Saved evidence from a real run on ${when(r)}. No AI verdicts in this run.` : `Saved report from a real run on ${when(r)}.`);
 };
 
 // Quick path for a judge: paste a repository, get live evidence. Keeps the rules, clears the other links.
@@ -35,12 +40,35 @@ for (const b of document.querySelectorAll('button.ex')) b.onclick = () => showSa
 let live = true;
 fetch('/api/config').then((r) => r.json()).then((c) => {
   live = c.live;
-  if (!c.live) document.getElementById('notice').innerHTML = '<p class="note">Evidence collection runs live. AI verdicts need a key; saved real runs are below.</p>';
+  if (!c.live) document.getElementById('notice').innerHTML = '<p class="note">Evidence collection runs live. AI verdicts need a key on the server; saved real runs are below.</p>';
 }).catch(() => {});
 
 // Open on a result, not an empty page: the first saved report, with its inputs in the form.
-const first = document.querySelector('button.ex');
-if (first) showSaved(first.dataset.ex).catch(() => {});
+// A shared link carries the whole result in the address hash (never sent to the server). Otherwise open the first saved report.
+const b64dec = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const pipe = async (bytes, stream) => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+const shareLink = async () => {
+  const z = await pipe(new TextEncoder().encode(JSON.stringify({ report: lastReport, submission: lastSub, rules: lastRules })), new CompressionStream('deflate-raw'));
+  let bin = '';
+  for (let i = 0; i < z.length; i += 8192) bin += String.fromCharCode(...z.subarray(i, i + 8192));
+  return `${location.origin}${location.pathname}#r=${btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+};
+const openShared = async () => {
+  const m = location.hash.match(/^#r=([\w-]+)$/);
+  if (!m) return false;
+  const data = JSON.parse(new TextDecoder().decode(await pipe(b64dec(m[1]), new DecompressionStream('deflate-raw'))));
+  fill(data.submission || {}, data.rules || '');
+  lastSub = data.submission;
+  lastRules = data.rules || '';
+  render(data.report, `Opened from a shared link: a result from ${when(data.report)}. Anyone can edit a link, so press Check entry to run it again yourself.`);
+  return true;
+};
+openShared()
+  .catch(() => false)
+  .then((shown) => {
+    const first = document.querySelector('button.ex');
+    if (!shown && first) showSaved(first.dataset.ex).catch(() => {});
+  });
 
 const running = () => `
   <div class="empty"><h2>Checking</h2><p class="muted">The rules agent and the evidence collectors run in parallel, then the reviewer agent.</p>
@@ -54,6 +82,7 @@ f.onsubmit = async (e) => {
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f));
   lastSub = { title: v.title, description: v.description, repoUrl: v.repoUrl, videoUrl: v.videoUrl, demoUrl: v.demoUrl };
+  lastRules = v.rules;
   const go = document.getElementById('go');
   go.disabled = true;
   out.innerHTML = running();
@@ -91,27 +120,42 @@ const traceHtml = (r) => `<details class="trace"><summary>Run trace (${traceOf(r
   }</td><td>${t.skipped ? '' : fmtMs(t.ms ?? 0)}</td></tr>`).join('')}
   </tbody></table></details>`;
 
-const messageHtml = (r) => `<details class="msg"><summary>Message to send the team</summary>
-  <textarea id="teamMsg" rows="9" readonly>${esc(teamMessage(r, lastSub))}</textarea>
-  <button type="button" class="ghost" id="copyMsg">Copy message</button></details>`;
+const messageHtml = (r) => {
+  const msg = teamMessage(r, lastSub);
+  const mail = `mailto:?subject=${encodeURIComponent(`Entry check: ${(lastSub && lastSub.title) || 'your project'}`)}&body=${encodeURIComponent(msg)}`;
+  return `<details class="msg"><summary>Message to send the team</summary>
+  <textarea id="teamMsg" rows="9" readonly>${esc(msg)}</textarea>
+  <div class="acts"><a class="btn" id="mailMsg" href="${esc(mail)}">Open in email</a><button type="button" class="ghost" id="copyMsg">Copy message</button></div></details>
+  <div class="acts share"><button type="button" class="ghost" id="shareLink">Copy link to this result</button><span class="muted" id="shareNote">The result travels inside the link; nothing is stored on the server.</span></div>`;
+};
 const wireMessage = () => {
   const b = document.getElementById('copyMsg');
   if (b) b.onclick = async () => {
     await navigator.clipboard.writeText(document.getElementById('teamMsg').value).catch(() => {});
     b.textContent = 'Copied';
   };
+  const s = document.getElementById('shareLink');
+  if (s) s.onclick = async () => {
+    const url = await shareLink();
+    history.replaceState(null, '', url);
+    await navigator.clipboard.writeText(url).catch(() => {});
+    s.textContent = 'Link copied';
+    document.getElementById('shareNote').textContent = `Link is ${url.length} characters; it is also in the address bar now.`;
+  };
 };
 
 const factsList = (r) => `<ul class="facts">${r.facts.map((x) => `<li><span class="cite">${x.id}</span><span>${esc(x.text)}</span></li>`).join('')}</ul>`;
 
 function renderEvidence(r, note) {
+  lastReport = r;
+  const why = r.note ? r.note : 'This server has no model key, so nothing is judged.';
   const problems = r.problems || [];
   const byId = new Map(r.facts.map((x) => [x.id, x.text]));
   out.innerHTML = `
-    <p class="note">${note ? esc(note) : `Collected live at ${esc(new Date(r.ranAt).toLocaleString())}.`} AI verdicts are made only in runs with a model key; below is the evidence this server actually gathered, nothing is judged.</p>
+    <p class="note">${note ? esc(note) : `Collected live at ${esc(when(r))}. ${esc(why)}`} Below is the evidence that was actually gathered.</p>
     <div class="head"><div><h2>${plural(r.facts.length, 'fact')} collected</h2>
       <p class="summary">${problems.length ? `${plural(problems.length, 'fact')} that code reads as a problem. A person decides what they mean for the rules.` : 'Code found no problem facts (private repo, dead link, missing link).'}</p></div></div>
-    <div class="pills"><span class="pill unknown">AI verdicts: not run, no model key</span>${problems.length ? `<span class="pill flag">${problems.length} problem fact${problems.length === 1 ? '' : 's'}</span>` : ''}</div>
+    <div class="pills"><span class="pill unknown">AI verdicts: not run</span>${problems.length ? `<span class="pill flag">${problems.length} problem fact${problems.length === 1 ? '' : 's'}</span>` : ''}</div>
     ${problems.length ? `<div class="group"><h3>Problems found by code (${problems.length})</h3>${problems.map((id) => `<div class="item"><div><span class="cite">${esc(id)}</span></div><div>${esc(byId.get(id) || '')}</div></div>`).join('')}</div>` : ''}
     <div class="group"><h3>Evidence collected (${r.facts.length})</h3>${factsList(r)}</div>
     ${messageHtml(r)}
@@ -121,6 +165,8 @@ function renderEvidence(r, note) {
 
 function render(r, note) {
   if (r.mode === 'evidence-only') return renderEvidence(r, note);
+  lastReport = r;
+  note = note || r.note;
   const items = new Map(r.checklist.items.map((i) => [i.id, i]));
   const facts = new Map(r.facts.map((x) => [x.id, x.text]));
   const vs = r.review.verdicts;

@@ -19,6 +19,8 @@ const fakeFetch = async (url: string): Promise<Response> => {
     return json([{}], { headers: { link: '<https://api.github.com/repos/acme/bot/commits?per_page=1&page=3>; rel="last"' } });
   if (url === 'https://api.github.com/repos/acme/bot/commits?per_page=1&page=3') return json([{ commit: { author: { date: '2026-12-03T10:00:00Z' } } }]);
   if (url === 'https://api.github.com/repos/acme/bot/readme') return new Response('# Bot\n\nnpm install && npm start');
+  if (url === 'https://api.github.com/repos/acme/bot/commits?per_page=1&since=2026-12-01T00%3A00%3A00.000Z&until=2026-12-31T23%3A59%3A59.999Z')
+    return json([{}], { headers: { link: '<https://api.github.com/repos/acme/bot/commits?per_page=1&page=2>; rel="last"' } });
   if (url.startsWith('https://www.youtube.com/oembed')) return json({ title: 'Bot demo', author_name: 'acme' });
   if (url === 'https://www.youtube.com/watch?v=abc') return new Response('<script>var x={"videoDetails":{"lengthSeconds":"161"}}</script>');
   if (url === 'https://bot.example.com') return new Response('nope', { status: 503 });
@@ -62,6 +64,7 @@ void test('guardrails: uncited pass becomes unknown, fake ids dropped, missing i
   const { review, notes } = applyGuardrails(
     {
       summary: 's',
+      moreEvidence: [],
       verdicts: [
         { id: 'R1', verdict: 'pass', reason: 'repo ok', evidence: ['E1'] },
         { id: 'R2', verdict: 'pass', reason: 'looks fine', evidence: ['E99'] },
@@ -87,6 +90,7 @@ const scripted: Model = {
   }),
   review: async ({ facts }) => ({
     summary: 'ok',
+    moreEvidence: [],
     verdicts: [
       { id: 'R1', verdict: 'pass', reason: 'public', evidence: [facts[0]!.id] },
       { id: 'R2', verdict: 'flag', reason: 'demo down', evidence: [facts.find((f) => f.source === 'demo')!.id] },
@@ -152,7 +156,7 @@ void test('no model key: the HTTP API answers 200 with evidence, and rules are o
 });
 
 void test('run trace records each step and what the guardrails changed', async () => {
-  const sloppy: Model = { ...scripted, review: async () => ({ summary: 'ok', verdicts: [{ id: 'R1', verdict: 'pass', reason: 'trust me', evidence: [] }] }) };
+  const sloppy: Model = { ...scripted, review: async () => ({ summary: 'ok', moreEvidence: [], verdicts: [{ id: 'R1', verdict: 'pass', reason: 'trust me', evidence: [] }] }) };
   const r = await runCheck({ model: sloppy, fetch: fakeFetch }, 'rules', submission);
   assert.deepEqual(r.trace.map((t) => t.step), ['Rules agent', 'Evidence collectors', 'Reviewer agent', 'Guardrails']);
   assert.equal(r.trace[2]!.output, '1 pass, 0 flag, 0 unknown (before guardrails)');
@@ -235,4 +239,62 @@ void test('judging list CSV: status keeps "not run" apart from "no problems", an
   const csv = judgingCsv([base]).trim().split('\n');
   assert.equal(csv[0], 'title,repo,video,demo,facts,problems,pass,flag,unknown,status');
   assert.equal(csv[1], '"A, b",https://github.com/a/b,,,5,,not run,not run,not run,"no code problems, AI verdicts not run"');
+});
+
+void test('follow-up loop: an unknown verdict makes the reviewer ask once for more evidence, and the trace shows it', async () => {
+  const seen: number[] = [];
+  const asking: Model = {
+    extractChecklist: async () => ({
+      items: [{ id: 'R1', requirement: 'Built during the window', quote: 'q', kind: 'window' }],
+      submissionWindow: { start: '2026-12-01', end: '2026-12-31' },
+    }),
+    review: async ({ facts }) => {
+      seen.push(facts.length);
+      const inWindow = facts.find((f) => f.text.includes('inside the build window'));
+      return inWindow
+        ? { summary: 'Built in the window per the commit count.', moreEvidence: ['commits_in_window'], verdicts: [{ id: 'R1', verdict: 'pass', reason: '2 commits in window', evidence: [inWindow.id] }] }
+        : { summary: 'Cannot tell yet.', moreEvidence: ['commits_in_window', 'readme_text', 'readme_text'], verdicts: [{ id: 'R1', verdict: 'unknown', reason: 'need commits', evidence: [] }] };
+    },
+  };
+  const r = await runCheck({ model: asking, fetch: fakeFetch }, 'rules', submission);
+  assert.equal(seen.length, 2, 'reviewer runs twice, not more');
+  assert.equal(seen[1]! - seen[0]!, 2, 'two distinct follow-up facts added');
+  assert.ok(r.facts.some((f) => f.text === 'Default branch has 2 commit(s) dated inside the build window 2026-12-01 to 2026-12-31.'));
+  assert.ok(r.facts.some((f) => f.text.startsWith('README text (verbatim): "# Bot')));
+  assert.deepEqual(r.review!.verdicts.map((v) => v.verdict), ['pass']);
+  assert.deepEqual(r.trace.map((t) => t.step), ['Rules agent', 'Evidence collectors', 'Reviewer agent', 'Follow-up evidence', 'Reviewer agent, second look', 'Guardrails']);
+  assert.match(r.trace[3]!.input, /commits_in_window, readme_text \(1 unknown\)/);
+
+  // Asks are ignored when nothing is unknown: no extra round.
+  const calls: number[] = [];
+  const eager: Model = { ...scripted, review: async (x) => (calls.push(1), { ...(await scripted.review(x)), moreEvidence: ['readme_text'] }) };
+  const r2 = await runCheck({ model: eager, fetch: fakeFetch }, 'rules', submission);
+  assert.equal(calls.length, 1);
+  assert.ok(!r2.trace.some((t) => t.step === 'Follow-up evidence'));
+});
+
+void test('cost guards: identical checks come from the cache, and past the daily budget only evidence is collected', async () => {
+  let reviews = 0;
+  const counting: Model = { ...scripted, review: async (x) => (reviews++, scripted.review(x)) };
+  let clock = Date.parse('2026-12-10T00:00:00Z');
+  const app = makeApp(counting, fakeFetch, { now: () => clock, modelRunsPerDay: 2 });
+  const post = async (title: string) =>
+    (await (await app.request('/api/check', { method: 'POST', headers: { 'x-forwarded-for': title }, body: JSON.stringify({ rules: 'x'.repeat(60), submission: { ...submission, title } }) })).json()) as {
+      mode: string; cached?: boolean; note?: string;
+    };
+  const a = await post('A');
+  const again = await post('A');
+  assert.equal(reviews, 1, 'second identical check did not call the model');
+  assert.equal(again.cached, true);
+  assert.match(again.note!, /not a new run/);
+  assert.equal((await post('B')).mode, 'full');
+  const c = await post('C');
+  assert.equal(reviews, 2);
+  assert.equal(c.mode, 'evidence-only');
+  assert.match(c.note!, /daily limit of AI runs/);
+  assert.equal(a.mode, 'full');
+  // Next day the budget resets; after 6 hours the cache expires.
+  clock += 24 * 3_600_000;
+  assert.equal((await post('D')).mode, 'full');
+  assert.equal((await post('A')).cached, undefined);
 });

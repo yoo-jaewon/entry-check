@@ -1,4 +1,4 @@
-import { collectFacts, type Fetch } from './evidence.js';
+import { collectFacts, followUpFacts, type Fetch } from './evidence.js';
 import type { Fact, Model, Report, Review, Submission, TraceStep } from './types.js';
 
 /** Facts that mean something a person should look at, read by code alone (no model). */
@@ -62,10 +62,31 @@ export const runCheck = async (
     time('rulesAgent', deps.model.extractChecklist(rules)),
     time('evidence', collectFacts(deps.fetch, submission, deps.githubToken)),
   ]);
-  const raw = await time('reviewerAgent', deps.model.review({ checklist, facts, submission }));
+  const first = await time('reviewerAgent', deps.model.review({ checklist, facts, submission }));
+  const trace: TraceStep[] = [
+    { step: 'Rules agent', input: `rules text, ${rules.length} characters`, output: `${checklist.items.length} checklist items`, ms: timings.rulesAgent! },
+    { step: 'Evidence collectors', input: links, output: factSummary(facts), ms: timings.evidence! },
+    { step: 'Reviewer agent', input: `${checklist.items.length} items, ${facts.length} facts`, output: `${count(first)} (before guardrails)`, ms: timings.reviewerAgent! },
+  ];
+
+  // One follow-up round: when the reviewer says a verdict is unknown for lack of a fact a collector can fetch,
+  // fetch it and let the reviewer look again. Asks are ignored unless something is actually unknown.
+  let raw = first;
+  const asks = [...new Set(first.moreEvidence ?? [])];
+  const unknowns = first.verdicts.filter((v) => v.verdict === 'unknown').length;
+  if (asks.length && unknowns) {
+    const more = await time('followUp', followUpFacts(deps.fetch, submission, asks, checklist.submissionWindow, deps.githubToken));
+    const added = more.map((x, i) => ({ ...x, id: `E${facts.length + i + 1}` }));
+    facts.push(...added);
+    trace.push({ step: 'Follow-up evidence', input: `reviewer asked for: ${asks.join(', ')} (${unknowns} unknown)`, output: `${added.length} new facts: ${added.map((a) => a.id).join(', ')}`, ms: timings.followUp! });
+    raw = await time('reviewerAgent2', deps.model.review({ checklist, facts, submission }));
+    trace.push({ step: 'Reviewer agent, second look', input: `${checklist.items.length} items, ${facts.length} facts`, output: `${count(raw)} (before guardrails)`, ms: timings.reviewerAgent2! });
+  }
+
   const t = Date.now();
   const { review, notes } = applyGuardrails(raw, checklist.items.map((i) => i.id), new Set(facts.map((f) => f.id)));
   timings.guardrails = Date.now() - t;
+  trace.push({ step: 'Guardrails', input: `${raw.verdicts.length} verdicts`, output: count(review), ms: timings.guardrails, changes: notes });
   return {
     mode: 'full',
     checklist,
@@ -75,12 +96,7 @@ export const runCheck = async (
     timings,
     problems: codeProblems(facts),
     ranAt,
-    trace: [
-      { step: 'Rules agent', input: `rules text, ${rules.length} characters`, output: `${checklist.items.length} checklist items`, ms: timings.rulesAgent! },
-      { step: 'Evidence collectors', input: links, output: factSummary(facts), ms: timings.evidence! },
-      { step: 'Reviewer agent', input: `${checklist.items.length} items, ${facts.length} facts`, output: `${count(raw)} (before guardrails)`, ms: timings.reviewerAgent! },
-      { step: 'Guardrails', input: `${raw.verdicts.length} verdicts`, output: count(review), ms: timings.guardrails, changes: notes },
-    ],
+    trace,
   };
 };
 

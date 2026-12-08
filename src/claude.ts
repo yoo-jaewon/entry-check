@@ -14,7 +14,12 @@ For each checklist item answer pass, flag or unknown.
 - Never guess from the project's topic or quality. You are checking eligibility, not judging.
 - flag means a human should look; it is not a disqualification.
 - Rules about what the description explains or which language it uses are checked against the quoted description fact.
-Write the summary field as three short, complete sentences for the organizer: overall result, what needs a human look, what could not be checked.`;
+Write the summary field as three short, complete sentences for the organizer: overall result, what needs a human look, what could not be checked.
+moreEvidence: if an item is unknown only because a fact is missing that one of these collectors would provide, list the collector; otherwise leave it empty.
+- readme_text: the README text itself (setup instructions, what the project does, disclosed dependencies)
+- commits_in_window: how many commits are dated inside the build window
+- demo_page_text: the demo page title and opening text
+If the evidence already includes a follow-up fact, do not ask for it again.`;
 
 const RETRYABLE = new Set([429, 529]);
 
