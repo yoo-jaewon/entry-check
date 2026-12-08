@@ -71,3 +71,9 @@ table.batch-t ul { margin:0; padding-left:16px; }
 details.batch { margin-top:0; padding-top:10px; display:flex; flex-direction:column; gap:10px; }
 details.batch > label, details.batch > button { margin-top:10px; width:100%; }
 .head + .pills { margin-top:12px; }
+form.quick { position:static; margin-bottom:14px; padding:14px 16px; gap:8px; }
+form.quick label { font-size:14px; color:var(--ink); }
+form.quick .row input { flex:1; }
+form.quick .row button { flex:0 0 auto; }
+details.msg textarea { width:100%; margin-top:10px; font-size:13px; }
+details.msg button { margin-top:8px; }

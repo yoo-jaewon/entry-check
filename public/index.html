@@ -36,10 +36,15 @@ Devvit React starter,"The official Reddit Devvit React template.",https://github
     </details>
   </form>
   <div class="right">
+  <form id="quick" class="quick">
+    <label for="quickRepo">Try your own repo</label>
+    <div class="row"><input id="quickRepo" type="url" placeholder="https://github.com/owner/repo" /><button type="submit">Get evidence</button></div>
+  </form>
   <div id="notice"></div>
   <div class="examples"><span class="muted">Saved real reports:</span>
       <button type="button" class="ghost ex" data-ex="examples/devvit-template.json">Template repo, no video</button>
       <button type="button" class="ghost ex" data-ex="examples/hono.json">Old repo, unrelated video</button>
+      <button type="button" class="ghost ex" data-ex="examples/self-slay.json">This project, SLAY HACKS rules</button>
   </div>
   <section id="out" aria-live="polite">
     <div class="empty">
@@ -54,6 +59,6 @@ Devvit React starter,"The official Reddit Devvit React template.",https://github
   </section>
   </div>
 </main>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

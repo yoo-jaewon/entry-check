@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { applyGuardrails, runCheck } from '../src/pipeline.js';
 import { collectFacts, parseRepo, parseYouTubeLength, formatLength } from '../src/evidence.js';
 import { withRetry } from '../src/claude.js';
-import { parseCsv, rowsToSubmissions } from '../src/batch.js';
+import { parseCsv, rowsToSubmissions, type BatchRow } from '../src/batch.js';
+import { teamMessage, batchStatus, judgingCsv } from '../public/report-text.js';
 import { makeApp } from '../src/core.js';
 import type { Model } from '../src/types.js';
 
@@ -200,8 +201,38 @@ void test('batch: CSV with quotes and a header becomes submissions; without a ke
   const app = makeApp(undefined, fakeFetch);
   const res = await app.request('/api/batch', { method: 'POST', body: JSON.stringify({ csv }) });
   assert.equal(res.status, 200);
-  const body = (await res.json()) as { mode: string; rows: { title: string; facts: number; problems: string[]; flag: number | null }[] };
+  const body = (await res.json()) as { mode: string; rows: { title: string; repoUrl?: string; facts: number; problems: string[]; flag: number | null }[] };
   assert.equal(body.mode, 'evidence-only');
   assert.deepEqual(body.rows.map((r) => [r.title, r.problems.length, r.flag]), [['Bot, v2', 1, null], ['Empty', 3, null]]);
   assert.ok(body.rows[0]!.facts > body.rows[1]!.facts);
+  // Rows keep their links so the judging list CSV can carry them.
+  assert.equal(body.rows[0]!.repoUrl, 'https://github.com/acme/bot');
+});
+
+void test('team message lists what to fix: problem facts without a key, flags and unknowns with one', async () => {
+  const ev = await runCheck({ fetch: fakeFetch }, '', submission);
+  const m1 = teamMessage(ev, submission);
+  assert.match(m1, /^Hi Bot team,/);
+  assert.match(m1, /- Live demo answers with HTTP 503 \(not reachable\)\./);
+  assert.doesNotMatch(m1, /publicly viewable/);
+
+  const full = await runCheck({ model: scripted, fetch: fakeFetch }, 'rules', submission);
+  const m2 = teamMessage(full, submission);
+  assert.match(m2, /- Working live demo: demo down/);
+  assert.doesNotMatch(m2, /Public repository/);
+
+  const clean = teamMessage({ ...ev, problems: [] }, submission);
+  assert.match(clean, /Nothing needs to change/);
+});
+
+void test('judging list CSV: status keeps "not run" apart from "no problems", and quotes cells', () => {
+  const base: BatchRow = { title: 'A, b', facts: 5, problems: [], pass: null, flag: null, unknown: null, repoUrl: 'https://github.com/a/b' };
+  assert.equal(batchStatus(base), 'no code problems, AI verdicts not run');
+  assert.equal(batchStatus({ ...base, problems: ['No video link was given.'] }), 'needs a look');
+  assert.equal(batchStatus({ ...base, pass: 3, flag: 1, unknown: 0 }), 'needs a look');
+  assert.equal(batchStatus({ ...base, pass: 3, flag: 0, unknown: 1 }), 'ready for judging');
+  assert.equal(batchStatus({ ...base, error: 'boom' }), 'error');
+  const csv = judgingCsv([base]).trim().split('\n');
+  assert.equal(csv[0], 'title,repo,video,demo,facts,problems,pass,flag,unknown,status');
+  assert.equal(csv[1], '"A, b",https://github.com/a/b,,,5,,not run,not run,not run,"no code problems, AI verdicts not run"');
 });

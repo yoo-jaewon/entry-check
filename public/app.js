@@ -1,3 +1,5 @@
+import { teamMessage, judgingCsv, batchStatus } from './report-text.js';
+
 const f = document.getElementById('f');
 const out = document.getElementById('out');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -12,10 +14,21 @@ const fill = (sub, rules) => {
   f.elements.rules.value = rules;
   for (const k of ['title', 'description', 'repoUrl', 'videoUrl', 'demoUrl']) f.elements[k].value = sub[k] || '';
 };
+let lastSub = null;
 const showSaved = async (url) => {
   const r = await (await fetch(url)).json();
   fill(r.input.submission, r.input.rules);
-  render(r, `Saved report from a real run on ${r.savedAt}.`);
+  lastSub = r.input.submission;
+  render(r, r.mode === 'evidence-only' ? `Saved evidence from a real run on ${r.savedAt}. No AI verdicts in this run: the server had no model key.` : `Saved report from a real run on ${r.savedAt}.`);
+};
+
+// Quick path for a judge: paste a repository, get live evidence. Keeps the rules, clears the other links.
+document.getElementById('quick').onsubmit = (e) => {
+  e.preventDefault();
+  const url = document.getElementById('quickRepo').value.trim();
+  if (!url) return;
+  fill({ title: url.replace(/^https:\/\/github\.com\//i, '').replace(/\/$/, ''), description: '', repoUrl: url }, f.elements.rules.value);
+  f.requestSubmit();
 };
 for (const b of document.querySelectorAll('button.ex')) b.onclick = () => showSaved(b.dataset.ex);
 
@@ -40,6 +53,7 @@ const running = () => `
 f.onsubmit = async (e) => {
   e.preventDefault();
   const v = Object.fromEntries(new FormData(f));
+  lastSub = { title: v.title, description: v.description, repoUrl: v.repoUrl, videoUrl: v.videoUrl, demoUrl: v.demoUrl };
   const go = document.getElementById('go');
   go.disabled = true;
   out.innerHTML = running();
@@ -77,23 +91,36 @@ const traceHtml = (r) => `<details class="trace"><summary>Run trace (${traceOf(r
   }</td><td>${t.skipped ? '' : fmtMs(t.ms ?? 0)}</td></tr>`).join('')}
   </tbody></table></details>`;
 
+const messageHtml = (r) => `<details class="msg"><summary>Message to send the team</summary>
+  <textarea id="teamMsg" rows="9" readonly>${esc(teamMessage(r, lastSub))}</textarea>
+  <button type="button" class="ghost" id="copyMsg">Copy message</button></details>`;
+const wireMessage = () => {
+  const b = document.getElementById('copyMsg');
+  if (b) b.onclick = async () => {
+    await navigator.clipboard.writeText(document.getElementById('teamMsg').value).catch(() => {});
+    b.textContent = 'Copied';
+  };
+};
+
 const factsList = (r) => `<ul class="facts">${r.facts.map((x) => `<li><span class="cite">${x.id}</span><span>${esc(x.text)}</span></li>`).join('')}</ul>`;
 
-function renderEvidence(r) {
+function renderEvidence(r, note) {
   const problems = r.problems || [];
   const byId = new Map(r.facts.map((x) => [x.id, x.text]));
   out.innerHTML = `
-    <p class="note">Collected live at ${esc(new Date(r.ranAt).toLocaleString())}. AI verdicts are made only in runs with a model key; below is the evidence this server actually gathered, nothing is judged.</p>
+    <p class="note">${note ? esc(note) : `Collected live at ${esc(new Date(r.ranAt).toLocaleString())}.`} AI verdicts are made only in runs with a model key; below is the evidence this server actually gathered, nothing is judged.</p>
     <div class="head"><div><h2>${plural(r.facts.length, 'fact')} collected</h2>
       <p class="summary">${problems.length ? `${plural(problems.length, 'fact')} that code reads as a problem. A person decides what they mean for the rules.` : 'Code found no problem facts (private repo, dead link, missing link).'}</p></div></div>
     <div class="pills"><span class="pill unknown">AI verdicts: not run, no model key</span>${problems.length ? `<span class="pill flag">${problems.length} problem fact${problems.length === 1 ? '' : 's'}</span>` : ''}</div>
     ${problems.length ? `<div class="group"><h3>Problems found by code (${problems.length})</h3>${problems.map((id) => `<div class="item"><div><span class="cite">${esc(id)}</span></div><div>${esc(byId.get(id) || '')}</div></div>`).join('')}</div>` : ''}
     <div class="group"><h3>Evidence collected (${r.facts.length})</h3>${factsList(r)}</div>
+    ${messageHtml(r)}
     ${traceHtml(r)}`;
+  wireMessage();
 }
 
 function render(r, note) {
-  if (r.mode === 'evidence-only') return renderEvidence(r);
+  if (r.mode === 'evidence-only') return renderEvidence(r, note);
   const items = new Map(r.checklist.items.map((i) => [i.id, i]));
   const facts = new Map(r.facts.map((x) => [x.id, x.text]));
   const vs = r.review.verdicts;
@@ -120,7 +147,9 @@ function render(r, note) {
     ${group('unknown', 'Could not be checked')}
     ${group('pass', 'Passes with evidence')}
     <details><summary>Evidence collected (${r.facts.length})</summary>${factsList(r)}</details>
+    ${messageHtml(r)}
     ${traceHtml(r)}`;
+  wireMessage();
 }
 
 // Batch: many entries as CSV, one row each in a table.
@@ -141,9 +170,16 @@ document.getElementById('batchGo').onclick = async () => {
       ${r.mode === 'evidence-only' ? '<p class="note">Evidence collected live for every row. AI verdicts need a model key, so those columns say not run.</p>' : ''}
       <div class="head"><div><h2>${plural(r.rows.length, 'entry')} checked</h2>
       <p class="summary">${r.rows.filter((x) => x.problems.length || x.flag).length} need a human look.</p></div></div>
-      <table class="batch-t"><thead><tr><th>#</th><th>Entry</th><th>Facts</th><th>Problems found by code</th><th>Pass</th><th>Flag</th><th>Unknown</th></tr></thead><tbody>
-      ${r.rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.title)}</td><td>${x.facts}</td><td>${x.error ? `<span class="err">${esc(x.error)}</span>` : x.problems.length ? `<ul>${x.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '<span class="muted">none</span>'}</td><td>${v(x.pass)}</td><td>${v(x.flag)}</td><td>${v(x.unknown)}</td></tr>`).join('')}
-      </tbody></table>`;
+      <table class="batch-t"><thead><tr><th>#</th><th>Entry</th><th>Facts</th><th>Problems found by code</th><th>Pass</th><th>Flag</th><th>Unknown</th><th>Status</th></tr></thead><tbody>
+      ${r.rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.title)}</td><td>${x.facts}</td><td>${x.error ? `<span class="err">${esc(x.error)}</span>` : x.problems.length ? `<ul>${x.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : '<span class="muted">none</span>'}</td><td>${v(x.pass)}</td><td>${v(x.flag)}</td><td>${v(x.unknown)}</td><td>${esc(batchStatus(x))}</td></tr>`).join('')}
+      </tbody></table>
+      <p><button type="button" class="ghost" id="dlCsv">Download judging list (CSV)</button></p>`;
+    document.getElementById('dlCsv').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([judgingCsv(r.rows)], { type: 'text/csv' }));
+      a.download = 'judging-list.csv';
+      a.click();
+    };
   } catch (err) {
     out.innerHTML = `<p class="err">${esc(err.message)}</p>`;
   } finally {

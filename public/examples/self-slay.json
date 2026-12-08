@@ -1,0 +1,100 @@
+{
+ "mode": "evidence-only",
+ "checklist": null,
+ "facts": [
+  {
+   "source": "github",
+   "text": "Repository yoo-jaewon/entry-check is public. Created 2026-12-07T15:56:28Z. Last push 2026-12-08T21:10:05Z.",
+   "id": "E1"
+  },
+  {
+   "source": "github",
+   "text": "Main language: TypeScript. License: MIT.",
+   "id": "E2"
+  },
+  {
+   "source": "github",
+   "text": "Default branch has 5 commit(s).",
+   "id": "E3"
+  },
+  {
+   "source": "github",
+   "text": "First commit is dated 2026-12-07T15:08:12Z.",
+   "id": "E4"
+  },
+  {
+   "source": "github",
+   "text": "README is 2898 characters and includes run or install commands.",
+   "id": "E5"
+  },
+  {
+   "source": "video",
+   "text": "No video link was given.",
+   "id": "E6"
+  },
+  {
+   "source": "demo",
+   "text": "Live demo answers with HTTP 200.",
+   "id": "E7"
+  },
+  {
+   "source": "text",
+   "text": "Description is 98 words long. Title: \"Entry Check\".",
+   "id": "E8"
+  },
+  {
+   "source": "text",
+   "text": "Submission description (verbatim): \"Problem: before judging, hackathon organizers check every entry against the rules by hand (public repo, built in the window, video, working demo), which is slow and easy to get wrong. Solution: Entry Check turns the rules into a checklist with a rules agent (Claude), collects facts from GitHub, YouTube and the demo with plain code, and a reviewer agent marks each rule pass, flag or unknown citing those facts. Code guardrails turn any uncited verdict into unknown. AI is used for reading the rules and judging against collected evidence; the evidence itself is never produced by the model.\"",
+   "id": "E9"
+  }
+ ],
+ "review": null,
+ "guardrailNotes": [],
+ "timings": {
+  "evidence": 1188
+ },
+ "problems": [
+  "E6"
+ ],
+ "ranAt": "2026-12-08T21:28:52.303Z",
+ "trace": [
+  {
+   "step": "Rules agent",
+   "input": "",
+   "output": "Skipped: no model key on this server.",
+   "ms": 0,
+   "skipped": true
+  },
+  {
+   "step": "Evidence collectors",
+   "input": "repo: given, video: none, demo: given",
+   "output": "9 facts (github 5, video 1, demo 1, text 2)",
+   "ms": 1188
+  },
+  {
+   "step": "Reviewer agent",
+   "input": "",
+   "output": "Skipped: no model key on this server.",
+   "ms": 0,
+   "skipped": true
+  },
+  {
+   "step": "Guardrails",
+   "input": "",
+   "output": "Skipped: no model key on this server.",
+   "ms": 0,
+   "skipped": true
+  }
+ ],
+ "input": {
+  "rules": "SLAY HACKS official rules (sections 5 and 8, quoted from slayy-hacks.devpost.com/rules)\n\n5. Project Requirements All submitted projects must address the artificial intelligence theme and demonstrate a meaningful application of AI. Projects should present an identifiable problem, a clear proposed solution and a working implementation or demonstrable prototype. Participants may use third party APIs, open source libraries, development frameworks, AI models and publicly available datasets, provided their use complies with the applicable licenses and terms. Project descriptions must accurately represent the technologies used and the functionality demonstrated.\n\n8. Submission Requirements All projects must be submitted through the official SLAY HACKS Devpost page before the published deadline. Submissions should provide sufficient information for the judges to understand and evaluate the project. Each submission should include a project title and description, an explanation of the problem being addressed, details of the AI implementation, a working demonstration or video, relevant screenshots, a source code repository and accurate team information. Participants are responsible for ensuring that all submitted links are accessible and that the information provided is complete and accurate. Incomplete, inaccessible or noncompliant submissions may be excluded from judging.",
+  "submission": {
+   "title": "Entry Check",
+   "description": "Problem: before judging, hackathon organizers check every entry against the rules by hand (public repo, built in the window, video, working demo), which is slow and easy to get wrong. Solution: Entry Check turns the rules into a checklist with a rules agent (Claude), collects facts from GitHub, YouTube and the demo with plain code, and a reviewer agent marks each rule pass, flag or unknown citing those facts. Code guardrails turn any uncited verdict into unknown. AI is used for reading the rules and judging against collected evidence; the evidence itself is never produced by the model.",
+   "repoUrl": "https://github.com/yoo-jaewon/entry-check",
+   "videoUrl": "",
+   "demoUrl": "https://entry-check-nu.vercel.app"
+  }
+ },
+ "savedAt": "2026-12-08"
+}

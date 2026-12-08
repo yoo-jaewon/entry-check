@@ -39,6 +39,9 @@ export const rowsToSubmissions = (rows: string[][]): Submission[] => {
 
 export type BatchRow = {
   title: string;
+  repoUrl?: string;
+  videoUrl?: string;
+  demoUrl?: string;
   facts: number;
   problems: string[];
   pass: number | null;
@@ -60,6 +63,9 @@ export const runBatch = async (deps: { model?: Model; fetch: Fetch; githubToken?
         const n = (k: string) => (r.review ? r.review.verdicts.filter((v) => v.verdict === k).length : null);
         out[i] = {
           title: s.title,
+          repoUrl: s.repoUrl,
+          videoUrl: s.videoUrl,
+          demoUrl: s.demoUrl,
           facts: r.facts.length,
           problems: r.problems.map((id) => r.facts.find((f) => f.id === id)!.text),
           pass: n('pass'),
@@ -67,7 +73,7 @@ export const runBatch = async (deps: { model?: Model; fetch: Fetch; githubToken?
           unknown: n('unknown'),
         };
       } catch (e) {
-        out[i] = { title: s.title, facts: 0, problems: [], pass: null, flag: null, unknown: null, error: e instanceof Error ? e.message : String(e) };
+        out[i] = { title: s.title, repoUrl: s.repoUrl, videoUrl: s.videoUrl, demoUrl: s.demoUrl, facts: 0, problems: [], pass: null, flag: null, unknown: null, error: e instanceof Error ? e.message : String(e) };
       }
     }
   };

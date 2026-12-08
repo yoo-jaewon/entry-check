@@ -7,7 +7,10 @@ Hackathon organizers have to check every submission against the rules before jud
 Live: https://entry-check-nu.vercel.app
 
 - The page opens on a saved report from a real full run, labeled with its date.
+- "Try your own repo" at the top: paste a GitHub link, get live evidence in a few seconds.
 - Check entry always runs the evidence collectors live (GitHub, YouTube, demo) on whatever you paste.
+- Every result ends with a message the organizer can send the team (what to fix, built only from the report). Batch results download as a judging list CSV with a status per entry.
+- The third saved example is this project checked against the SLAY HACKS rules (sections 5 and 8, quoted).
 - AI verdicts (rules agent and reviewer agent) run only when the server has `ANTHROPIC_API_KEY`. Without it the result says so and shows only the evidence that was actually collected. Nothing is filled in.
 
 ## How it works
@@ -79,6 +82,7 @@ npx tsx src/cli.ts rules.txt submission.json                                    
 - `src/claude.ts` rules agent and reviewer agent
 - `src/pipeline.ts` orchestration, guardrails and run trace
 - `src/batch.ts` CSV batch mode
+- `public/report-text.js` team message and judging list CSV (shared by the page and the tests)
 - `src/core.ts` HTTP API and static UI (`public/`), `src/local.ts` local runner, `src/server.ts` Vercel entry
 
 Built with the Anthropic TypeScript SDK (Claude Opus 5.5), Hono and Zod. MIT license.
