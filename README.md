@@ -83,6 +83,10 @@ npx tsx scripts/evidence-live.ts https://github.com/owner/repo [videoUrl] [demoU
 npx tsx src/cli.ts rules.txt submission.json                                          # one check from the command line
 ```
 
+### Checking the tests
+
+`bash scripts/mutation-check.sh` breaks each guardrail on purpose (pass or flag without evidence, invented evidence ids, missing verdicts, the follow-up round) and confirms the tests fail. Result on 2026-12-09: 4 of 4 killed.
+
 ## Layout
 
 - `src/evidence.ts` evidence collectors
